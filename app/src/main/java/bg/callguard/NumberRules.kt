@@ -9,6 +9,15 @@ data class Settings(
     val allowHidden: Boolean = true,
 )
 
+/**
+ * Списъци, които потребителят попълва сам. Всеки запис е номер в каноничен вид ([NumberRules.canonical])
+ * или префикс със `*` накрая (`+44*`, `+359700*`).
+ */
+data class NumberLists(
+    val white: Set<String> = emptySet(),
+    val black: Set<String> = emptySet(),
+)
+
 data class Verdict(val allow: Boolean, val origin: Origin, val reason: String)
 
 /** Чиста логика без Android зависимости, за да се тества с обикновени unit тестове. */
@@ -40,13 +49,57 @@ object NumberRules {
         }
     }
 
+    /**
+     * Един и същ номер в различни формати става еднакъв, за да се сравнява със списъците:
+     * 0888…, 00359888… и +359888… стават +359888…; 0044… става +44…; късите номера остават същите.
+     */
+    fun canonical(raw: String?): String {
+        val n = normalize(raw)
+        return when {
+            n.startsWith("+") -> n
+            n.startsWith("00") -> "+" + n.substring(2)
+            n.startsWith("0") -> "+359" + n.substring(1)
+            else -> n
+        }
+    }
+
+    /** Запис за списък от това, което е въвел потребителят: номер или префикс със `*` накрая. null, ако няма номер. */
+    fun listPattern(input: String): String? {
+        val t = input.trim()
+        val prefix = t.endsWith("*")
+        val c = canonical(t.trimEnd('*', ' '))
+        if (c.none { it in '0'..'9' }) return null
+        return if (prefix) "$c*" else c
+    }
+
+    /** -1 = не съвпада; дължина на префикса; Int.MAX_VALUE = точен номер. По-високото е по-конкретно. */
+    private fun matchScore(pattern: String, number: String): Int = when {
+        pattern.endsWith("*") -> pattern.dropLast(1).let { if (number.startsWith(it)) it.length else -1 }
+        pattern == number -> Int.MAX_VALUE
+        else -> -1
+    }
+
+    private fun bestMatch(list: Set<String>, number: String): Int = list.maxOfOrNull { matchScore(it, number) } ?: -1
+
     /** Контактите трябва да се проверят само ако от тях зависи решението. */
     fun needsContactCheck(raw: String?, settings: Settings): Boolean =
         settings.enabled && settings.allowContacts && origin(raw) == Origin.FOREIGN
 
-    fun decide(raw: String?, isContact: Boolean, settings: Settings): Verdict {
+    /**
+     * Ред на проверките: изключен филтър -> скрит номер -> бял/черен списък -> държава -> контакти.
+     * Ако номерът съвпада и с двата списъка, печели по-конкретният запис (точен номер пред префикс,
+     * по-дълъг префикс пред по-къс); при равенство печели белият.
+     */
+    fun decide(raw: String?, isContact: Boolean, settings: Settings, lists: NumberLists = NumberLists()): Verdict {
         val origin = origin(raw)
         if (!settings.enabled) return Verdict(true, origin, "филтърът е изключен")
+        if (origin != Origin.HIDDEN) {
+            val number = canonical(raw)
+            val white = bestMatch(lists.white, number)
+            val black = bestMatch(lists.black, number)
+            if (white >= 0 && white >= black) return Verdict(true, origin, "в белия списък")
+            if (black >= 0) return Verdict(false, origin, "в черния списък")
+        }
         return when (origin) {
             Origin.BULGARIA -> Verdict(true, origin, "български номер")
             Origin.LOCAL -> Verdict(true, origin, "местен номер")

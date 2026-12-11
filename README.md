@@ -1,25 +1,46 @@
 # CallGuard
 
-Личен Android блокер, който отхвърля входящи обаждания от номера извън България.
-Няма INTERNET разрешение, реклами, аналитика или облак.
+A personal Android call blocker that rejects incoming calls from numbers outside Bulgaria.
+No INTERNET permission, no ads, no analytics, no cloud.
 
-## Как решава
+## Why
 
-| Номер | Решение |
+I started getting 2–3 robocalls every day and had no way to stop them. The blocking apps I found
+were all either paid, full of ads, or selling their users' data. So I decided to vibe-code my own.
+I know it will never sell anything, and it's free, as long as I have the AI credits to keep
+building it.
+
+## How it decides
+
+The rules are checked top to bottom, and the first one that matches wins.
+
+| Number | Decision |
 | --- | --- |
-| `+359…`, `00359…` | Пуска |
-| Национален формат (`0888…`) и къси номера (112, 1xx) | Пуска |
-| `+XX…` или `00XX…` (не 359) | Отхвърля, освен ако е в контактите и опцията е включена |
-| Скрит или празен номер | Според настройка (по подразбиране пуска) |
+| Hidden, private or unknown number | Depends on a setting (allowed by default; turn it off to block them) |
+| In your whitelist | Allow, from any country |
+| In your blacklist | Reject, from any country, Bulgarian numbers and contacts included |
+| `+359…`, `00359…` | Allow |
+| National format (`0888…`) and short numbers (112, 1xx) | Allow |
+| `+XX…` or `00XX…` (not 359) | Reject, unless it's in your contacts and that option is on |
 
-Отхвърлените обаждания не звънят, не показват известие и се записват в списък в приложението
-(последните 200).
+### Whitelist and blacklist
 
-## Изисквания
+You add entries yourself in the app. An entry is either one number or a prefix ending in `*`:
+
+- `0888123456` matches that number in every format (`0888…`, `+359888…`, `00359888…`).
+- `+44*` matches every UK number, and `0700*` matches every `+359700…` number.
+
+If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
+longer prefix beats a shorter one. On a tie, the whitelist wins.
+
+Rejected calls don't ring, don't show a notification, and are added to a list in the app
+(the last 200).
+
+## Requirements
 
 - Android 10+ (minSdk 29)
-- Kotlin, Gradle Kotlin DSL, без външни библиотеки (само JUnit за тестовете)
-- Единственото разрешение е `READ_CONTACTS`, за изключенията от контактите
+- Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
+- The only permission is `READ_CONTACTS`, used for the contacts exception
 
 ## Build
 
@@ -27,19 +48,22 @@
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-APK файлът е в `app/build/outputs/apk/debug/app-debug.apk`.
+The APK ends up in `app/build/outputs/apk/debug/app-debug.apk`. A prebuilt APK is available under
+[Releases](https://github.com/ivokolarov0/call-blocker/releases).
 
-## Инсталиране
+## Install
 
-1. Копирай APK файла на телефона и го отвори (разреши „Инсталиране на неизвестни приложения“),
-   или през USB: `adb install -r app-debug.apk`.
-2. Отвори CallGuard и разреши достъпа до контактите.
-3. Натисни „Задай като приложение за филтриране“ и избери CallGuard като
-   „Caller ID & spam app“.
+The app's interface is in Bulgarian.
 
-## Ограничения
+1. Copy the APK to your phone and open it (allow "Install unknown apps"),
+   or over USB: `adb install -r app-debug.apk`.
+2. Open CallGuard and allow access to your contacts.
+3. Tap „Задай като приложение за филтриране“ ("Set as call screening app") and pick CallGuard
+   as the "Caller ID & spam app".
 
-- Не покрива WhatsApp, Viber и други VoIP обаждания.
-- Подправени български номера (spoofing) минават през филтъра.
-- Запис на разговори не е вграден. Бутонът в приложението отваря настройките на телефонното
-  приложение, където може да има такъв запис.
+## Limitations
+
+- Doesn't cover WhatsApp, Viber or other VoIP calls.
+- Spoofed Bulgarian numbers get through the filter.
+- Call recording isn't built in. A button in the app opens your phone app's call settings, where
+  recording may be available.

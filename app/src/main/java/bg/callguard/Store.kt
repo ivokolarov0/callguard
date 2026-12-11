@@ -27,6 +27,26 @@ class Store(context: Context) {
                 .apply()
         }
 
+    fun lists(): NumberLists = NumberLists(
+        white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
+        black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
+    )
+
+    /** Добавя записа в единия списък и го маха от другия, ако е бил там. */
+    fun addToList(white: Boolean, pattern: String) = synchronized(LOCK) {
+        val (key, otherKey) = if (white) K_WHITE to K_BLACK else K_BLACK to K_WHITE
+        // Наборът от getStringSet не бива да се променя, затова работим с копия.
+        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { add(pattern) }
+        val other = HashSet(prefs.getStringSet(otherKey, null) ?: emptySet()).apply { remove(pattern) }
+        prefs.edit().putStringSet(key, list).putStringSet(otherKey, other).apply()
+    }
+
+    fun removeFromList(white: Boolean, pattern: String) = synchronized(LOCK) {
+        val key = if (white) K_WHITE else K_BLACK
+        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { remove(pattern) }
+        prefs.edit().putStringSet(key, list).apply()
+    }
+
     fun addBlocked(number: String, reason: String) = synchronized(LOCK) {
         val entries = (read() + Entry(System.currentTimeMillis(), number, reason)).takeLast(MAX)
         val tmp = File(logFile.path + ".tmp")
@@ -73,5 +93,7 @@ class Store(context: Context) {
         private const val K_CONTACTS = "allow_contacts"
         private const val K_HIDDEN = "allow_hidden"
         private const val K_LOG_VERSION = "log_version"
+        private const val K_WHITE = "whitelist"
+        private const val K_BLACK = "blacklist"
     }
 }

@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.Settings as AndroidSettings
 import android.telecom.TelecomManager
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.Button
@@ -35,6 +36,9 @@ class MainActivity : Activity() {
     private lateinit var swContacts: Switch
     private lateinit var swHidden: Switch
     private lateinit var contactsHint: TextView
+    private lateinit var listInput: EditText
+    private lateinit var whiteBox: LinearLayout
+    private lateinit var blackBox: LinearLayout
     private lateinit var testInput: EditText
     private lateinit var testResult: TextView
     private lateinit var logView: TextView
@@ -64,7 +68,7 @@ class MainActivity : Activity() {
             saveSettings()
             if (swContacts.isChecked) askContacts()
         }
-        swHidden = switch("Пускай скрити номера") { saveSettings() }
+        swHidden = switch("Пускай скрити номера (Private, Unknown)") { saveSettings() }
         contactsHint = text("Няма достъп до контактите, затова чуждите номера от тях също се отхвърлят.").apply {
             setOnClickListener { askContacts() }
         }
@@ -72,6 +76,28 @@ class MainActivity : Activity() {
         root.addView(swContacts)
         root.addView(contactsHint)
         root.addView(swHidden)
+
+        root.addView(header("Бял и черен списък"))
+        root.addView(text(
+            "Номерата в белия списък винаги звънят, тези в черния винаги се отхвърлят, от която и държава да са. " +
+                "За цял префикс сложи * накрая, напр. +44* или 0700*.",
+        ))
+        listInput = EditText(this).apply {
+            hint = "напр. 0888123456 или +44*"
+            inputType = InputType.TYPE_CLASS_PHONE
+        }
+        root.addView(listInput)
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(button("Към белия") { addToList(white = true) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(button("Към черния") { addToList(white = false) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        })
+        root.addView(text("Бял списък", bold = true))
+        whiteBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(whiteBox)
+        root.addView(text("Черен списък", bold = true))
+        blackBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(blackBox)
 
         root.addView(header("Провери номер"))
         testInput = EditText(this).apply {
@@ -121,6 +147,7 @@ class MainActivity : Activity() {
         super.onResume()
         refreshRole()
         refreshContactsHint()
+        refreshLists()
         refreshLog()
         logListener = store.onLogChanged { refreshLog() }
     }
@@ -190,8 +217,45 @@ class MainActivity : Activity() {
         val number = testInput.text.toString()
         val settings = store.settings
         val isContact = NumberRules.needsContactCheck(number, settings) && Contacts.contains(this, number)
-        val v = NumberRules.decide(number, isContact, settings)
+        val v = NumberRules.decide(number, isContact, settings, store.lists())
         testResult.text = (if (v.allow) "Ще звъни: " else "Ще бъде отхвърлен: ") + v.reason
+    }
+
+    private fun addToList(white: Boolean) {
+        val pattern = NumberRules.listPattern(listInput.text.toString())
+        if (pattern == null) {
+            Toast.makeText(this, "Въведи номер, напр. 0888123456 или +44*", Toast.LENGTH_SHORT).show()
+            return
+        }
+        store.addToList(white, pattern)
+        listInput.text.clear()
+        refreshLists()
+        Toast.makeText(this, "$pattern е в ${if (white) "белия" else "черния"} списък", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun refreshLists() {
+        val lists = store.lists()
+        fillList(whiteBox, lists.white, white = true)
+        fillList(blackBox, lists.black, white = false)
+    }
+
+    private fun fillList(box: LinearLayout, entries: Set<String>, white: Boolean) {
+        box.removeAllViews()
+        if (entries.isEmpty()) {
+            box.addView(text("Празен"))
+            return
+        }
+        for (pattern in entries.sorted()) {
+            box.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(text(pattern, 16f), LinearLayout.LayoutParams(0, WRAP, 1f))
+                addView(button("Махни") {
+                    store.removeFromList(white, pattern)
+                    refreshLists()
+                })
+            })
+        }
     }
 
     private fun refreshLog() {
@@ -240,6 +304,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
         const val REQ_ROLE = 1
         const val REQ_CONTACTS = 2
     }

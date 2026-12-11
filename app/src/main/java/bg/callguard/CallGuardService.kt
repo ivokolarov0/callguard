@@ -32,9 +32,10 @@ class CallGuardService : CallScreeningService() {
         // Изключение тук не бива да убие процеса: на обаждането винаги се отговаря.
         Thread {
             val verdict = try {
-                val settings = Store(this).settings
+                val store = Store(this)
+                val settings = store.settings
                 val isContact = NumberRules.needsContactCheck(number, settings) && Contacts.contains(this, number!!)
-                NumberRules.decide(number, isContact, settings)
+                NumberRules.decide(number, isContact, settings, store.lists())
             } catch (e: Exception) {
                 Log.w(TAG, "screening failed, letting the call through", e)
                 Verdict(true, NumberRules.origin(number), "грешка при проверката")
