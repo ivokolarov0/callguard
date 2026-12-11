@@ -18,7 +18,12 @@ data class NumberLists(
     val black: Set<String> = emptySet(),
 )
 
-data class Verdict(val allow: Boolean, val origin: Origin, val reason: String)
+/** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonRes), за да се превежда. */
+enum class Reason {
+    FILTER_OFF, BULGARIAN, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, ERROR,
+}
+
+data class Verdict(val allow: Boolean, val origin: Origin, val reason: Reason)
 
 /** Чиста логика без Android зависимости, за да се тества с обикновени unit тестове. */
 object NumberRules {
@@ -92,23 +97,23 @@ object NumberRules {
      */
     fun decide(raw: String?, isContact: Boolean, settings: Settings, lists: NumberLists = NumberLists()): Verdict {
         val origin = origin(raw)
-        if (!settings.enabled) return Verdict(true, origin, "филтърът е изключен")
+        if (!settings.enabled) return Verdict(true, origin, Reason.FILTER_OFF)
         if (origin != Origin.HIDDEN) {
             val number = canonical(raw)
             val white = bestMatch(lists.white, number)
             val black = bestMatch(lists.black, number)
-            if (white >= 0 && white >= black) return Verdict(true, origin, "в белия списък")
-            if (black >= 0) return Verdict(false, origin, "в черния списък")
+            if (white >= 0 && white >= black) return Verdict(true, origin, Reason.WHITELIST)
+            if (black >= 0) return Verdict(false, origin, Reason.BLACKLIST)
         }
         return when (origin) {
-            Origin.BULGARIA -> Verdict(true, origin, "български номер")
-            Origin.LOCAL -> Verdict(true, origin, "местен номер")
+            Origin.BULGARIA -> Verdict(true, origin, Reason.BULGARIAN)
+            Origin.LOCAL -> Verdict(true, origin, Reason.LOCAL)
             Origin.HIDDEN ->
-                if (settings.allowHidden) Verdict(true, origin, "скрит номер, разрешен")
-                else Verdict(false, origin, "скрит номер")
+                if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
+                else Verdict(false, origin, Reason.HIDDEN)
             Origin.FOREIGN ->
-                if (settings.allowContacts && isContact) Verdict(true, origin, "чужд номер от контактите")
-                else Verdict(false, origin, "чужд номер")
+                if (settings.allowContacts && isContact) Verdict(true, origin, Reason.FOREIGN_CONTACT)
+                else Verdict(false, origin, Reason.FOREIGN)
         }
     }
 }

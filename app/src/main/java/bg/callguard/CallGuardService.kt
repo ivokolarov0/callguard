@@ -38,12 +38,13 @@ class CallGuardService : CallScreeningService() {
                 NumberRules.decide(number, isContact, settings, store.lists())
             } catch (e: Exception) {
                 Log.w(TAG, "screening failed, letting the call through", e)
-                Verdict(true, NumberRules.origin(number), "грешка при проверката")
+                Verdict(true, NumberRules.origin(number), Reason.ERROR)
             }
             main.post { respond(details, verdict.allow) }
             if (!verdict.allow) {
                 try {
-                    Store(this).addBlocked(number?.takeIf { it.isNotBlank() } ?: "скрит номер", verdict.reason)
+                    // Причината се пази като код, а скритият номер като "", за да се показват на избрания език.
+                    Store(this).addBlocked(number?.trim().orEmpty(), verdict.reason.name)
                 } catch (e: Exception) {
                     Log.w(TAG, "could not write the blocked-calls log", e)
                 }

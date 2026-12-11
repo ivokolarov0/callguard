@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0F1411</color>
+    <color name="surface">#181E1A</color>
+    <color name="on_surface">#E1E6E2</color>
+    <color name="on_surface_variant">#A3ADA7</color>
+    <color name="outline">#29312C</color>
+    <color name="input_bg">#202722</color>
+    <color name="chip_bg">#242C27</color>
+    <color name="ripple">#33FFFFFF</color>
+
+    <color name="primary">#86D39D</color>
+    <color name="on_primary">#00391A</color>
+    <color name="primary_container">#1D4A2C</color>
+    <color name="on_primary_container">#C4EED0</color>
+
+    <color name="danger">#F2A49C</color>
+    <color name="danger_container">#5A1F1A</color>
+    <color name="on_danger_container">#FBDCD8</color>
+
+    <color name="warning_container">#4A3B10</color>
+    <color name="on_warning_container">#F6E1A6</color>
+</resources>

@@ -17,21 +17,21 @@ The rules are checked top to bottom, and the first one that matches wins.
 | Number | Decision |
 | --- | --- |
 | Hidden, private or unknown number | Depends on a setting (allowed by default; turn it off to block them) |
-| In your whitelist | Allow, from any country |
-| In your blacklist | Reject, from any country, Bulgarian numbers and contacts included |
+| On your allowed list | Allow, from any country |
+| On your blocked list | Reject, from any country, Bulgarian numbers and contacts included |
 | `+359…`, `00359…` | Allow |
 | National format (`0888…`) and short numbers (112, 1xx) | Allow |
 | `+XX…` or `00XX…` (not 359) | Reject, unless it's in your contacts and that option is on |
 
-### Whitelist and blacklist
+### Allowed and blocked lists
 
-You add entries yourself in the app. An entry is either one number or a prefix ending in `*`:
+You add entries yourself in the app, under "Your lists". An entry is either one number or a prefix ending in `*`:
 
 - `0888123456` matches that number in every format (`0888…`, `+359888…`, `00359888…`).
 - `+44*` matches every UK number, and `0700*` matches every `+359700…` number.
 
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
-longer prefix beats a shorter one. On a tie, the whitelist wins.
+longer prefix beats a shorter one. On a tie, the allowed list wins.
 
 Rejected calls don't ring, don't show a notification, and are added to a list in the app
 (the last 200).
@@ -53,13 +53,15 @@ The APK ends up in `app/build/outputs/apk/debug/app-debug.apk`. A prebuilt APK i
 
 ## Install
 
-The app's interface is in Bulgarian.
+The app is in English by default. Switch to Bulgarian with the language button in the top-right
+corner. It follows your phone's light or dark theme.
 
 1. Copy the APK to your phone and open it (allow "Install unknown apps"),
    or over USB: `adb install -r app-debug.apk`.
 2. Open CallGuard and allow access to your contacts.
-3. Tap „Задай като приложение за филтриране“ ("Set as call screening app") and pick CallGuard
-   as the "Caller ID & spam app".
+3. Tap "Turn on protection" and pick CallGuard as the "Caller ID & spam app".
+
+Tap a number in the blocked calls list to add it to your allowed list.
 
 ## Limitations
 

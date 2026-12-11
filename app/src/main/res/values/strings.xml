@@ -1,4 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- English is the app's default language. Bulgarian is in values-bg. -->
 <resources>
-    <string name="app_name">CallGuard</string>
+    <string name="app_name" translatable="false">CallGuard</string>
+
+    <string name="status_on_title">Protection is on</string>
+    <string name="status_on_text">Calls from outside Bulgaria are blocked before they ring.</string>
+    <string name="status_off_title">Protection is off</string>
+    <string name="status_off_text">Set CallGuard as your caller ID &amp; spam app to start blocking calls.</string>
+    <string name="status_paused_title">Filter is paused</string>
+    <string name="status_paused_text">Turn the filter back on below to block calls again.</string>
+    <string name="enable">Turn on protection</string>
+    <plurals name="blocked_count">
+        <item quantity="one">%d call blocked</item>
+        <item quantity="other">%d calls blocked</item>
+    </plurals>
+
+    <string name="settings_title">Settings</string>
+    <string name="setting_enabled">Filter</string>
+    <string name="setting_enabled_desc">Block calls from foreign numbers</string>
+    <string name="setting_contacts">Allow foreign contacts</string>
+    <string name="setting_contacts_desc">Foreign numbers saved in your contacts still ring</string>
+    <string name="setting_hidden">Allow hidden numbers</string>
+    <string name="setting_hidden_desc">Private and unknown callers. Turn off to block them</string>
+    <string name="contacts_denied">CallGuard can\'t read your contacts, so foreign contacts are blocked too. Tap to allow access.</string>
+
+    <string name="lists_title">Your lists</string>
+    <string name="lists_desc">Allowed numbers always ring and blocked numbers never do, from any country. End with * to match a prefix, like +44* or 0700*.</string>
+    <string name="lists_hint">Number or prefix, e.g. 0888123456</string>
+    <string name="add_allow">Always allow</string>
+    <string name="add_block">Always block</string>
+    <string name="list_allowed">Allowed · %d</string>
+    <string name="list_blocked">Blocked · %d</string>
+    <string name="list_empty">No numbers yet</string>
+    <string name="list_invalid">Enter a number, e.g. 0888123456 or +44*</string>
+    <string name="list_added_allow">%s will always ring</string>
+    <string name="list_added_block">%s will always be blocked</string>
+    <string name="remove">Remove</string>
+
+    <string name="check_title">Check a number</string>
+    <string name="check_hint">e.g. +44 20 7946 0000</string>
+    <string name="check_button">Check</string>
+    <string name="check_allow">Will ring</string>
+    <string name="check_block">Will be blocked</string>
+
+    <string name="log_title">Blocked calls</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_empty">No calls blocked yet</string>
+    <string name="log_tap_hint">Tap a number to always allow it.</string>
+    <string name="hidden_number">Hidden number</string>
+    <string name="log_allow_title">Always allow %s?</string>
+    <string name="log_allow_text">Calls from this number will always ring.</string>
+    <string name="allow">Allow</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="recording_title">Call recording</string>
+    <string name="recording_desc">CallGuard doesn\'t record calls. Your phone app may have recording built in; use it for personal purposes only.</string>
+    <string name="recording_button">Open call settings</string>
+    <string name="recording_failed">Couldn\'t open call settings.</string>
+
+    <string name="footer">No internet · No ads · No tracking · v%s</string>
+    <string name="role_unavailable">This phone doesn\'t support call screening.</string>
+    <string name="role_manual">Pick CallGuard under Default apps › Caller ID &amp; spam app</string>
+
+    <string name="language_title">Language</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="language_bg" translatable="false">Български</string>
+
+    <string name="reason_filter_off">Filter is off</string>
+    <string name="reason_bulgarian">Bulgarian number</string>
+    <string name="reason_local">Local number</string>
+    <string name="reason_hidden_allowed">Hidden number, allowed</string>
+    <string name="reason_hidden">Hidden number</string>
+    <string name="reason_whitelist">On your allowed list</string>
+    <string name="reason_blacklist">On your blocked list</string>
+    <string name="reason_foreign_contact">Foreign number in your contacts</string>
+    <string name="reason_foreign">Foreign number</string>
+    <string name="reason_error">Check failed, call allowed</string>
 </resources>
