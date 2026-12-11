@@ -1,7 +1,7 @@
 # CallGuard
 
 A personal Android call blocker. Keep your own lists of numbers to always allow or always block,
-from any country, and optionally block every call from outside Bulgaria.
+from any country, and optionally block every call from outside your own country.
 No INTERNET permission, no ads, no analytics, no cloud.
 
 ## Why
@@ -13,19 +13,34 @@ building it.
 
 ## How it decides
 
+First pick your country under Settings › Your country. A new install takes it from your SIM card;
+an update from version 1.4 or earlier keeps Bulgaria, which is how those versions worked. The
+examples below use Bulgaria (+359).
+
 The rules are checked top to bottom, and the first one that matches wins.
 
 | Number | Decision |
 | --- | --- |
 | Hidden, private or unknown number | Depends on a setting (allowed by default; turn it off to block them) |
 | On your allowed list | Allow, from any country |
-| On your blocked list | Reject, from any country, Bulgarian numbers and contacts included |
-| `+359…`, `00359…` | Allow |
+| On your blocked list | Reject, from any country, your own country and contacts included |
+| Your country's code (`+359…`, `00359…`) | Allow |
 | National format (`0888…`) and short numbers (112, 1xx) | Allow |
-| `+XX…` or `00XX…` (not 359) | Reject, unless it's in your contacts and that option is on. Allowed when "Block foreign numbers" is off |
+| Any other country code (`+44…`, `0049…`) | Reject, unless it's in your contacts and that option is on. Allowed when "Block foreign numbers" is off |
 
 Turning off "Block foreign numbers" only turns off the country rule. Your lists and the hidden-number
 setting keep working, so you can use CallGuard with your own lists only.
+
+### Countries
+
+CallGuard has a built-in table of about 240 countries and territories with their calling codes, so it knows that
+`+44` is the UK and `+1 876` is Jamaica. It also knows each country's national prefix (`0` in most
+of Europe, `8` in Russia, `1` in the US, none in Italy or Spain), so `020 7946 0000` and
+`+44 20 7946 0000` count as the same number when your country is the UK.
+
+When countries share a code, the longer code wins: for the US, `+1 876…` (Jamaica) is foreign,
+and for Russia, `+7 7…` (Kazakhstan) is foreign. The US and Canada share `+1` with no separate
+code, so they count as one country.
 
 ### Allowed and blocked lists
 
@@ -33,6 +48,9 @@ You add entries yourself in the app, under "Your lists". An entry is either one 
 
 - `0888123456` matches that number in every format (`0888…`, `+359888…`, `00359888…`).
 - `+44*` matches every UK number, and `0700*` matches every `+359700…` number.
+
+"Add a whole country" lets you pick a country from the list and add its code as a prefix
+(`+43*` for Austria) to either list. Each entry shows the country it belongs to.
 
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
@@ -63,13 +81,17 @@ corner. It follows your phone's light or dark theme.
 1. Copy the APK to your phone and open it (allow "Install unknown apps"),
    or over USB: `adb install -r app-debug.apk`.
 2. Open CallGuard and allow access to your contacts.
-3. Tap "Turn on protection" and pick CallGuard as the "Caller ID & spam app".
+3. Check that "Your country" is right, and change it if it isn't.
+4. Tap "Turn on protection" and pick CallGuard as the "Caller ID & spam app".
 
 Tap a number in the blocked calls list to add it to your allowed list.
 
 ## Limitations
 
 - Doesn't cover WhatsApp, Viber or other VoIP calls.
-- Spoofed Bulgarian numbers get through the filter.
+- Spoofed numbers from your own country get through the filter.
+- The country table is built in and may miss a recent change to a country's numbering plan.
+  If a national prefix is wrong, list entries may not match both formats of a number;
+  `+…` entries always work.
 - Call recording isn't built in. A button in the app opens your phone app's call settings, where
   recording may be available.

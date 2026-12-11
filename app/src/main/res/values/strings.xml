@@ -14,8 +14,11 @@
     </plurals>
 
     <string name="settings_title">Settings</string>
+    <string name="setting_country">Your country</string>
+    <string name="change">Change</string>
+    <string name="country_search">Search by country or code</string>
     <string name="setting_enabled">Block foreign numbers</string>
-    <string name="setting_enabled_desc">Calls from outside Bulgaria (+359). Your lists work either way</string>
+    <string name="setting_enabled_desc">Calls from outside %1$s. Your lists work either way</string>
     <string name="setting_contacts">Allow foreign contacts</string>
     <string name="setting_contacts_desc">Foreign numbers saved in your contacts still ring</string>
     <string name="setting_hidden">Allow hidden numbers</string>
@@ -33,6 +36,9 @@
     <string name="list_invalid">Enter a number, e.g. 0888123456 or +44*</string>
     <string name="list_added_allow">%s will always ring</string>
     <string name="list_added_block">%s will always be blocked</string>
+    <string name="add_country">Add a whole country</string>
+    <string name="add_country_title">Pick a country</string>
+    <string name="add_country_text">Add every number that starts with %s to one of your lists.</string>
     <string name="remove">Remove</string>
     <string name="list_remove_title">Remove %s?</string>
     <string name="list_remove_allow_text">Calls from it will follow the normal rules again.</string>
@@ -72,7 +78,7 @@
     <string name="language_bg" translatable="false">Български</string>
 
     <string name="reason_filter_off">Foreign numbers allowed</string>
-    <string name="reason_bulgarian">Bulgarian number</string>
+    <string name="reason_home">Number from %s</string>
     <string name="reason_local">Local number</string>
     <string name="reason_hidden_allowed">Hidden number, allowed</string>
     <string name="reason_hidden">Hidden number</string>

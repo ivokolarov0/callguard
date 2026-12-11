@@ -11,8 +11,11 @@
     </plurals>
 
     <string name="settings_title">Настройки</string>
+    <string name="setting_country">Твоята държава</string>
+    <string name="change">Смени</string>
+    <string name="country_search">Търси по държава или код</string>
     <string name="setting_enabled">Блокирай чужди номера</string>
-    <string name="setting_enabled_desc">Обаждания извън България (+359). Списъците работят и без това</string>
+    <string name="setting_enabled_desc">Обаждания извън %1$s. Списъците работят и без това</string>
     <string name="setting_contacts">Пускай чужди контакти</string>
     <string name="setting_contacts_desc">Чужди номера от контактите ти звънят нормално</string>
     <string name="setting_hidden">Пускай скрити номера</string>
@@ -30,6 +33,9 @@
     <string name="list_invalid">Въведи номер, напр. 0888123456 или +44*</string>
     <string name="list_added_allow">%s винаги ще звъни</string>
     <string name="list_added_block">%s винаги ще се блокира</string>
+    <string name="add_country">Добави цяла държава</string>
+    <string name="add_country_title">Избери държава</string>
+    <string name="add_country_text">Добави всички номера, които започват с %s, в един от списъците.</string>
     <string name="remove">Премахни</string>
     <string name="list_remove_title">Да премахна %s?</string>
     <string name="list_remove_allow_text">Обажданията от него отново ще минават през обичайните правила.</string>
@@ -67,7 +73,7 @@
     <string name="language_current">Език: %s</string>
 
     <string name="reason_filter_off">Чуждите номера са разрешени</string>
-    <string name="reason_bulgarian">Български номер</string>
+    <string name="reason_home">Номер от %s</string>
     <string name="reason_local">Местен номер</string>
     <string name="reason_hidden_allowed">Скрит номер, разрешен</string>
     <string name="reason_hidden">Скрит номер</string>

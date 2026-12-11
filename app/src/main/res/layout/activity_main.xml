@@ -127,6 +127,39 @@
                 android:text="@string/settings_title" />
 
             <LinearLayout
+                android:id="@+id/rowCountry"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_country" />
+
+                    <TextView
+                        android:id="@+id/countryValue"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="no"
+                    android:text="@string/change"
+                    android:textColor="@color/primary" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/rowEnabled"
                 style="@style/SwitchRow">
 
@@ -143,10 +176,10 @@
                         android:text="@string/setting_enabled" />
 
                     <TextView
+                        android:id="@+id/enabledDesc"
                         style="@style/Text.Caption"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/setting_enabled_desc" />
+                        android:layout_height="wrap_content" />
                 </LinearLayout>
 
                 <Switch
@@ -271,6 +304,14 @@
                     android:layout_weight="1"
                     android:text="@string/add_block" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/addCountry"
+                style="@style/Btn.Text"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/add_country" />
 
             <TextView
                 android:id="@+id/allowedTitle"

@@ -2,12 +2,16 @@ package bg.callguard
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NumberRulesTest {
 
+    private val bg = Countries.DEFAULT
     private val defaults = Settings()
+
+    private fun country(iso: String) = Countries.byIso(iso)!!
 
     private fun allowed(number: String?, contact: Boolean = false, s: Settings = defaults) =
         NumberRules.decide(number, contact, s).allow
@@ -30,25 +34,70 @@ class NumberRulesTest {
         assertTrue(allowed("+359888123456@ims.mnc001.mcc284.3gppnetwork.org"))
     }
 
-    @Test fun bulgarianInternationalFormatIsAllowed() {
-        assertEquals(Origin.BULGARIA, NumberRules.origin("+359 88 812 3456"))
+    @Test fun homeCountryInternationalFormatIsAllowed() {
+        assertEquals(Origin.HOME, NumberRules.origin("+359 88 812 3456", bg))
         assertTrue(allowed("+359 88 812 3456"))
         assertTrue(allowed("00359888123456"))
+        assertEquals(Reason.HOME, NumberRules.decide("+359888123456", false, defaults).reason)
     }
 
     @Test fun nationalAndShortNumbersAreAllowed() {
-        assertEquals(Origin.LOCAL, NumberRules.origin("0888123456"))
+        assertEquals(Origin.LOCAL, NumberRules.origin("0888123456", bg))
         assertTrue(allowed("0888123456"))
         assertTrue(allowed("112"))
         assertTrue(allowed("150"))
     }
 
     @Test fun foreignNumbersAreRejected() {
-        assertEquals(Origin.FOREIGN, NumberRules.origin("+442079460000"))
+        assertEquals(Origin.FOREIGN, NumberRules.origin("+442079460000", bg))
         assertFalse(allowed("+442079460000"))
         assertFalse(allowed("0049301234567"))
         // +351 (Португалия) започва като +35, но не е България.
         assertFalse(allowed("+351912345678"))
+    }
+
+    @Test fun otherHomeCountryFlipsTheRule() {
+        val uk = Settings(home = country("GB"))
+        assertTrue(allowed("+442079460000", s = uk))
+        assertFalse(allowed("+359888123456", s = uk))
+        assertEquals(Origin.LOCAL, NumberRules.origin("02079460000", uk.home))
+        assertTrue(allowed("02079460000", s = uk))
+    }
+
+    @Test fun sharedCodesAreSplitByTheLongestCode() {
+        val us = Settings(home = country("US"))
+        assertTrue(allowed("+12025550123", s = us))
+        // Канада е в същата зона +1 без собствен код, затова е "у дома".
+        assertTrue(allowed("+14165550123", s = us))
+        // Ямайка (+1 876) е отделна държава, макар и в +1.
+        assertFalse(allowed("+18765550123", s = us))
+        assertTrue(allowed("+18765550123", s = Settings(home = country("JM"))))
+        assertFalse(allowed("+12025550123", s = Settings(home = country("JM"))))
+        // Казахстан (+7 7…) не е Русия (+7).
+        assertFalse(allowed("+77012345678", s = Settings(home = country("RU"))))
+        assertTrue(allowed("+79161234567", s = Settings(home = country("RU"))))
+    }
+
+    @Test fun countryExitPrefixesAreInternational() {
+        val us = country("US")
+        assertEquals("+442079460000", NumberRules.canonical("011 44 20 7946 0000", us))
+        assertEquals(Origin.FOREIGN, NumberRules.origin("011442079460000", us))
+        assertEquals("+442079460000", NumberRules.canonical("0011 44 20 7946 0000", country("AU")))
+        assertEquals("+442079460000", NumberRules.canonical("810 44 20 7946 0000", country("RU")))
+    }
+
+    @Test fun nationalFormatUsesTheTrunkPrefix() {
+        assertEquals("+442079460000", NumberRules.canonical("020 7946 0000", country("GB")))
+        assertEquals("+4930123456", NumberRules.canonical("030 123456", country("DE")))
+        // Италия няма национален префикс: нулата е част от номера.
+        assertEquals("+390612345678", NumberRules.canonical("06 1234 5678", country("IT")))
+        assertEquals("+79161234567", NumberRules.canonical("8 916 123-45-67", country("RU")))
+        assertEquals("+3612345678", NumberRules.canonical("06 1 234 5678", country("HU")))
+        // NANP: 10 цифри, с или без водещата 1; 7 цифри получават областния код на държавата.
+        assertEquals("+12025550123", NumberRules.canonical("(202) 555-0123", country("US")))
+        assertEquals("+12025550123", NumberRules.canonical("1 202 555 0123", country("US")))
+        assertEquals("+18765550123", NumberRules.canonical("555-0123", country("JM")))
+        assertEquals("+12025550123", NumberRules.canonical("202 555 0123", country("JM")))
     }
 
     @Test fun foreignContactDependsOnSetting() {
@@ -57,7 +106,7 @@ class NumberRulesTest {
     }
 
     @Test fun hiddenAndEmptyFollowSetting() {
-        assertEquals(Origin.HIDDEN, NumberRules.origin(null))
+        assertEquals(Origin.HIDDEN, NumberRules.origin(null, bg))
         assertTrue(allowed(null))
         assertTrue(allowed(""))
         assertFalse(allowed(null, s = Settings(allowHidden = false)))
@@ -80,20 +129,23 @@ class NumberRulesTest {
         NumberRules.decide(number, contact, s, NumberLists(white, black)).allow
 
     @Test fun canonicalMergesFormatsOfTheSameNumber() {
-        assertEquals("+359888123456", NumberRules.canonical("0888 123 456"))
-        assertEquals("+359888123456", NumberRules.canonical("00359888123456"))
-        assertEquals("+359888123456", NumberRules.canonical("+359 88 812 3456"))
-        assertEquals("+442079460000", NumberRules.canonical("0044 20 7946 0000"))
-        assertEquals("112", NumberRules.canonical("112"))
+        assertEquals("+359888123456", NumberRules.canonical("0888 123 456", bg))
+        assertEquals("+359888123456", NumberRules.canonical("00359888123456", bg))
+        assertEquals("+359888123456", NumberRules.canonical("+359 88 812 3456", bg))
+        assertEquals("+442079460000", NumberRules.canonical("0044 20 7946 0000", bg))
+        assertEquals("+359112", NumberRules.canonical("112", bg))
+        assertEquals("", NumberRules.canonical(null, bg))
     }
 
     @Test fun listPatternParsesNumbersAndPrefixes() {
-        assertEquals("+359888123456", NumberRules.listPattern(" 0888 123 456 "))
-        assertEquals("+44*", NumberRules.listPattern("+44 *"))
-        assertEquals("+359700*", NumberRules.listPattern("0700*"))
-        assertEquals(null, NumberRules.listPattern(""))
-        assertEquals(null, NumberRules.listPattern("*"))
-        assertEquals(null, NumberRules.listPattern("abc"))
+        assertEquals("+359888123456", NumberRules.listPattern(" 0888 123 456 ", bg))
+        assertEquals("+44*", NumberRules.listPattern("+44 *", bg))
+        assertEquals("+359700*", NumberRules.listPattern("0700*", bg))
+        assertEquals("+3906*", NumberRules.listPattern("06*", country("IT")))
+        assertEquals(null, NumberRules.listPattern("", bg))
+        assertEquals(null, NumberRules.listPattern("*", bg))
+        assertEquals(null, NumberRules.listPattern("abc", bg))
+        assertEquals(null, NumberRules.listPattern("00*", bg))
     }
 
     @Test fun whitelistAllowsForeignNumbers() {
@@ -103,8 +155,8 @@ class NumberRulesTest {
         assertFalse(listed("+4430123456", white = setOf("+49*")))
     }
 
-    @Test fun blacklistRejectsBulgarianNumbersInAnyFormat() {
-        val black = setOf(NumberRules.listPattern("0888123456")!!)
+    @Test fun blacklistRejectsHomeNumbersInAnyFormat() {
+        val black = setOf(NumberRules.listPattern("0888123456", bg)!!)
         assertFalse(listed("+359888123456", black = black))
         assertFalse(listed("0888123456", black = black))
         assertFalse(listed("00359888123456", black = black))
@@ -130,5 +182,31 @@ class NumberRulesTest {
         assertTrue(NumberRules.needsContactCheck("+442079460000", defaults))
         assertFalse(NumberRules.needsContactCheck("+359888123456", defaults))
         assertFalse(NumberRules.needsContactCheck("+442079460000", Settings(allowContacts = false)))
+    }
+
+    @Test fun countryTableIsConsistent() {
+        val isos = Countries.ALL.map { it.iso }
+        assertEquals(isos.size, isos.toSet().size)
+        for (c in Countries.ALL) {
+            assertTrue(c.iso, c.iso.length == 2 && c.iso.all { it in 'A'..'Z' })
+            assertTrue(c.iso, c.code.isNotEmpty() && c.code.all { it in '0'..'9' })
+        }
+        assertEquals("BG", Countries.DEFAULT.iso)
+        assertEquals("bg", Countries.byIso("bg")!!.iso.lowercase())
+        assertNull(Countries.byIso("ZZ"))
+    }
+
+    @Test fun forNumberPicksTheLongestCodeAndPrefersHome() {
+        assertEquals("GB", Countries.forNumber("+442079460000")!!.iso)
+        assertEquals("JM", Countries.forNumber("+18765550123")!!.iso)
+        assertEquals("US", Countries.forNumber("+14165550123")!!.iso)
+        assertEquals("CA", Countries.forNumber("+14165550123", preferred = country("CA"))!!.iso)
+        assertEquals("PT", Countries.forNumber("+351*".removeSuffix("*"))!!.iso)
+        assertNull(Countries.forNumber("+4"))
+        assertNull(Countries.forNumber("0888123456"))
+    }
+
+    @Test fun flagIsBuiltFromRegionalIndicators() {
+        assertEquals("🇧🇬", Countries.flag("BG"))
     }
 }

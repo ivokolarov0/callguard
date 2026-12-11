@@ -2,7 +2,9 @@ package bg.callguard
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.telephony.TelephonyManager
 import java.io.File
+import java.util.Locale
 
 /** Настройки в SharedPreferences и лог на последните [MAX] блокирани обаждания във файл. */
 class Store(context: Context) {
@@ -18,14 +20,42 @@ class Store(context: Context) {
             enabled = prefs.getBoolean(K_ENABLED, true),
             allowContacts = prefs.getBoolean(K_CONTACTS, true),
             allowHidden = prefs.getBoolean(K_HIDDEN, true),
+            home = home(),
         )
         set(value) {
             prefs.edit()
                 .putBoolean(K_ENABLED, value.enabled)
                 .putBoolean(K_CONTACTS, value.allowContacts)
                 .putBoolean(K_HIDDEN, value.allowHidden)
+                .putString(K_COUNTRY, value.home.iso)
                 .apply()
         }
+
+    /**
+     * Избраната държава. Първия път се определя и записва: при обновяване от версия без избор на
+     * държава остава България (така работеше дотогава), а при нова инсталация се взима от SIM картата.
+     */
+    private fun home(): Country = synchronized(LOCK) {
+        Countries.byIso(prefs.getString(K_COUNTRY, null))?.let { return it }
+        val country = if (isUpdate()) Countries.DEFAULT else detectCountry()
+        prefs.edit().putString(K_COUNTRY, country.iso).apply()
+        country
+    }
+
+    private fun isUpdate(): Boolean = try {
+        @Suppress("DEPRECATION")
+        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        info.lastUpdateTime != info.firstInstallTime
+    } catch (e: Exception) {
+        false
+    }
+
+    /** SIM картата, после мрежата, после регионът на телефона. За тях не трябва разрешение. */
+    private fun detectCountry(): Country {
+        val tm = app.getSystemService(TelephonyManager::class.java)
+        val candidates = listOf(tm?.simCountryIso, tm?.networkCountryIso, Locale.getDefault().country)
+        return candidates.firstNotNullOfOrNull { Countries.byIso(it) } ?: Countries.DEFAULT
+    }
 
     fun lists(): NumberLists = NumberLists(
         white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
@@ -104,6 +134,7 @@ class Store(context: Context) {
         private const val K_ENABLED = "enabled"
         private const val K_CONTACTS = "allow_contacts"
         private const val K_HIDDEN = "allow_hidden"
+        private const val K_COUNTRY = "country"
         private const val K_LOG_VERSION = "log_version"
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"

@@ -1,12 +1,18 @@
 package bg.callguard
 
-/** Откъде идва номерът. LOCAL = национален формат (0888…) или къс номер (112, 1xx). */
-enum class Origin { BULGARIA, LOCAL, FOREIGN, HIDDEN }
+/**
+ * Откъде идва номерът спрямо избраната държава. LOCAL = национален формат (0888…) или къс номер
+ * (112, 1xx): такъв номер винаги е от своята мрежа.
+ */
+enum class Origin { HOME, LOCAL, FOREIGN, HIDDEN }
 
 data class Settings(
+    /** Блокирай номерата извън [home]. Списъците и скритите номера не зависят от това. */
     val enabled: Boolean = true,
     val allowContacts: Boolean = true,
     val allowHidden: Boolean = true,
+    /** Държавата на потребителя: нейните номера не са чужди, а националният формат се допълва с кода ѝ. */
+    val home: Country = Countries.DEFAULT,
 )
 
 /**
@@ -18,9 +24,9 @@ data class NumberLists(
     val black: Set<String> = emptySet(),
 )
 
-/** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonRes), за да се превежда. */
+/** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonText), за да се превежда. */
 enum class Reason {
-    FILTER_OFF, BULGARIAN, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, ERROR,
+    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, ERROR,
 }
 
 data class Verdict(val allow: Boolean, val origin: Origin, val reason: Reason)
@@ -44,35 +50,41 @@ object NumberRules {
         return if (sb.length == 1 && sb[0] == '+') "" else sb.toString()
     }
 
-    fun origin(raw: String?): Origin {
+    /** Нормализиран номер с международен префикс (00…, 011… в САЩ) -> +…; null, ако е национален. */
+    private fun international(n: String, home: Country): String? = when {
+        n.startsWith("+") -> n
+        home.exit != "00" && n.startsWith(home.exit) -> "+" + n.substring(home.exit.length)
+        n.startsWith("00") -> "+" + n.substring(2)
+        else -> null
+    }
+
+    fun origin(raw: String?, home: Country): Origin {
         val n = normalize(raw)
-        return when {
-            n.isEmpty() -> Origin.HIDDEN
-            n.startsWith("+359") || n.startsWith("00359") -> Origin.BULGARIA
-            n.startsWith("+") || n.startsWith("00") -> Origin.FOREIGN
-            else -> Origin.LOCAL
-        }
+        if (n.isEmpty()) return Origin.HIDDEN
+        val intl = international(n, home) ?: return Origin.LOCAL
+        // По най-дългия код: за САЩ +1 876… е Ямайка, а за Русия +7 7… е Казахстан, т.е. чужди.
+        return if (Countries.forNumber(intl, home)?.code == home.code) Origin.HOME else Origin.FOREIGN
     }
 
     /**
-     * Един и същ номер в различни формати става еднакъв, за да се сравнява със списъците:
-     * 0888…, 00359888… и +359888… стават +359888…; 0044… става +44…; късите номера остават същите.
+     * Един и същ номер в различни формати става еднакъв, за да се сравнява със списъците.
+     * За България 0888…, 00359888… и +359888… стават +359888…; 0044… става +44…; 112 става +359112.
      */
-    fun canonical(raw: String?): String {
+    fun canonical(raw: String?, home: Country): String {
         val n = normalize(raw)
-        return when {
-            n.startsWith("+") -> n
-            n.startsWith("00") -> "+" + n.substring(2)
-            n.startsWith("0") -> "+359" + n.substring(1)
-            else -> n
-        }
+        if (n.isEmpty()) return n
+        international(n, home)?.let { return it }
+        val rest = if (home.trunk.isNotEmpty() && n.startsWith(home.trunk)) n.substring(home.trunk.length) else n
+        // В NANP пълният национален номер е 10 цифри и сам носи областния код (876… за Ямайка).
+        if (home.nanp && rest.length == 10) return "+1$rest"
+        return "+" + home.code + rest
     }
 
     /** Запис за списък от това, което е въвел потребителят: номер или префикс със `*` накрая. null, ако няма номер. */
-    fun listPattern(input: String): String? {
+    fun listPattern(input: String, home: Country): String? {
         val t = input.trim()
         val prefix = t.endsWith("*")
-        val c = canonical(t.trimEnd('*', ' '))
+        val c = canonical(t.trimEnd('*', ' '), home)
         if (c.none { it in '0'..'9' }) return null
         return if (prefix) "$c*" else c
     }
@@ -88,7 +100,7 @@ object NumberRules {
 
     /** Контактите трябва да се проверят само ако от тях зависи решението. */
     fun needsContactCheck(raw: String?, settings: Settings): Boolean =
-        settings.enabled && settings.allowContacts && origin(raw) == Origin.FOREIGN
+        settings.enabled && settings.allowContacts && origin(raw, settings.home) == Origin.FOREIGN
 
     /**
      * Ред на проверките: скрит номер -> бял/черен списък -> държава -> контакти.
@@ -98,18 +110,18 @@ object NumberRules {
      * по-дълъг префикс пред по-къс); при равенство печели белият.
      */
     fun decide(raw: String?, isContact: Boolean, settings: Settings, lists: NumberLists = NumberLists()): Verdict {
-        val origin = origin(raw)
+        val origin = origin(raw, settings.home)
         if (origin == Origin.HIDDEN) {
             return if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
             else Verdict(false, origin, Reason.HIDDEN)
         }
-        val number = canonical(raw)
+        val number = canonical(raw, settings.home)
         val white = bestMatch(lists.white, number)
         val black = bestMatch(lists.black, number)
         if (white >= 0 && white >= black) return Verdict(true, origin, Reason.WHITELIST)
         if (black >= 0) return Verdict(false, origin, Reason.BLACKLIST)
         return when (origin) {
-            Origin.BULGARIA -> Verdict(true, origin, Reason.BULGARIAN)
+            Origin.HOME -> Verdict(true, origin, Reason.HOME)
             Origin.LOCAL -> Verdict(true, origin, Reason.LOCAL)
             Origin.FOREIGN -> when {
                 !settings.enabled -> Verdict(true, origin, Reason.FILTER_OFF)

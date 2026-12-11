@@ -9,21 +9,28 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.telecom.TelecomManager
+import android.text.Editable
+import android.text.TextWatcher
 import android.text.format.DateFormat
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
+import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.text.Collator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -39,6 +46,8 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var enableButton: Button
     private lateinit var blockedCount: TextView
+    private lateinit var countryValue: TextView
+    private lateinit var enabledDesc: TextView
     private lateinit var swEnabled: Switch
     private lateinit var swContacts: Switch
     private lateinit var swHidden: Switch
@@ -74,6 +83,8 @@ class MainActivity : Activity() {
         statusText = findViewById(R.id.statusText)
         enableButton = findViewById(R.id.enableButton)
         blockedCount = findViewById(R.id.blockedCount)
+        countryValue = findViewById(R.id.countryValue)
+        enabledDesc = findViewById(R.id.enabledDesc)
         swEnabled = findViewById(R.id.swEnabled)
         swContacts = findViewById(R.id.swContacts)
         swHidden = findViewById(R.id.swHidden)
@@ -101,6 +112,7 @@ class MainActivity : Activity() {
             if (checked) askContacts()
         }
         swHidden.setOnCheckedChangeListener { _, _ -> saveSettings() }
+        findViewById<View>(R.id.rowCountry).setOnClickListener { chooseHomeCountry() }
         findViewById<View>(R.id.rowEnabled).setOnClickListener { swEnabled.toggle() }
         findViewById<View>(R.id.rowContacts).setOnClickListener { swContacts.toggle() }
         findViewById<View>(R.id.rowHidden).setOnClickListener { swHidden.toggle() }
@@ -109,6 +121,7 @@ class MainActivity : Activity() {
         enableButton.setOnClickListener { requestRole() }
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
         findViewById<View>(R.id.addBlock).setOnClickListener { addToList(white = false) }
+        findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
         findViewById<View>(R.id.recordingButton).setOnClickListener { openCallSettings() }
@@ -131,6 +144,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        refreshCountry()
         refreshContactsHint()
         refreshLists()
         refreshLog()
@@ -203,9 +217,104 @@ class MainActivity : Activity() {
     // --- Настройки -------------------------------------------------------------------------
 
     private fun saveSettings() {
-        store.settings = Settings(swEnabled.isChecked, swContacts.isChecked, swHidden.isChecked)
+        store.settings = store.settings.copy(
+            enabled = swEnabled.isChecked,
+            allowContacts = swContacts.isChecked,
+            allowHidden = swHidden.isChecked,
+        )
         refreshStatus()
         refreshContactsHint()
+    }
+
+    private fun home(): Country = store.settings.home
+
+    private fun refreshCountry() {
+        val home = home()
+        countryValue.text = countryLabel(home)
+        enabledDesc.text = getString(R.string.setting_enabled_desc, countryName(home))
+    }
+
+    private fun chooseHomeCountry() {
+        pickCountry(R.string.setting_country, selected = home()) { country ->
+            store.settings = store.settings.copy(home = country)
+            refreshCountry()
+            refreshLists()
+            refreshLog()
+            checkResult.visibility = View.GONE
+        }
+    }
+
+    // --- Държави ---------------------------------------------------------------------------
+
+    private fun appLocale(): Locale = resources.configuration.locales[0]
+
+    private fun countryName(c: Country, locale: Locale = appLocale()): String =
+        Locale.Builder().setRegion(c.iso).build().getDisplayCountry(locale).ifEmpty { c.iso }
+
+    /** "🇧🇬 България · +359" */
+    private fun countryLabel(c: Country): String = "${Countries.flag(c.iso)} ${countryName(c)} · +${c.code}"
+
+    /** Диалог с всички държави и търсене по име (и на английски), ISO код или телефонен код. */
+    private fun pickCountry(title: Int, selected: Country? = null, onPick: (Country) -> Unit) {
+        val locale = appLocale()
+        val collator = Collator.getInstance(locale)
+        val all = Countries.ALL
+            .map { CountryItem(it, countryName(it, locale), countryName(it, Locale.ENGLISH)) }
+            .sortedWith { a, b -> collator.compare(a.name, b.name) }
+        var shown = all
+
+        val view = layoutInflater.inflate(R.layout.dialog_country, null)
+        val search = view.findViewById<EditText>(R.id.search)
+        val list = view.findViewById<ListView>(R.id.list)
+        val adapter = object : BaseAdapter() {
+            override fun getCount() = shown.size
+            override fun getItem(position: Int) = shown[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = convertView ?: layoutInflater.inflate(R.layout.item_country, parent, false)
+                val item = shown[position]
+                row.findViewById<TextView>(R.id.flag).text = Countries.flag(item.country.iso)
+                row.findViewById<TextView>(R.id.name).apply {
+                    text = item.name
+                    setTypeface(null, if (item.country == selected) Typeface.BOLD else Typeface.NORMAL)
+                }
+                row.findViewById<TextView>(R.id.code).text = "+${item.country.code}"
+                return row
+            }
+        }
+        list.adapter = adapter
+        selected?.let { s -> list.setSelection(all.indexOfFirst { it.country == s }.coerceAtLeast(0)) }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(view)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            dialog.dismiss()
+            onPick(shown[position].country)
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val query = s.toString().trim()
+                shown = if (query.isEmpty()) all else all.filter { it.matches(query, locale) }
+                adapter.notifyDataSetChanged()
+                list.setSelection(0)
+            }
+        })
+        dialog.show()
+    }
+
+    private class CountryItem(val country: Country, val name: String, val englishName: String) {
+        fun matches(query: String, locale: Locale): Boolean {
+            val digits = query.removePrefix("+").trim()
+            if (digits.isNotEmpty() && digits.all { it in '0'..'9' }) return country.code.startsWith(digits)
+            return name.lowercase(locale).contains(query.lowercase(locale)) ||
+                englishName.lowercase(Locale.ENGLISH).contains(query.lowercase(Locale.ENGLISH)) ||
+                country.iso.equals(query, ignoreCase = true)
+        }
     }
 
     private fun askContacts() {
@@ -219,7 +328,7 @@ class MainActivity : Activity() {
     // --- Бял и черен списък ----------------------------------------------------------------
 
     private fun addToList(white: Boolean) {
-        val pattern = NumberRules.listPattern(listInput.text.toString())
+        val pattern = NumberRules.listPattern(listInput.text.toString(), home())
         if (pattern == null) {
             toast(getString(R.string.list_invalid))
             return
@@ -228,6 +337,25 @@ class MainActivity : Activity() {
         listInput.text.clear()
         refreshLists()
         toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+    }
+
+    /** Цяла държава като префикс (+44*): избор от списъка, после в кой списък да отиде. */
+    private fun addCountry() {
+        pickCountry(R.string.add_country_title) { country ->
+            val pattern = "+${country.code}*"
+            fun add(white: Boolean) {
+                store.addToList(white, pattern)
+                refreshLists()
+                toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+            }
+            AlertDialog.Builder(this)
+                .setTitle(countryLabel(country))
+                .setMessage(getString(R.string.add_country_text, pattern))
+                .setPositiveButton(R.string.add_block) { _, _ -> add(white = false) }
+                .setNeutralButton(R.string.add_allow) { _, _ -> add(white = true) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
     }
 
     private fun refreshLists() {
@@ -248,10 +376,17 @@ class MainActivity : Activity() {
             })
             return
         }
+        val home = home()
         for (pattern in entries.sorted()) {
             val row = layoutInflater.inflate(R.layout.item_list_entry, box, false)
             row.findViewById<View>(R.id.dot).setBackgroundResource(if (white) R.drawable.dot_allow else R.drawable.dot_block)
             row.findViewById<TextView>(R.id.number).text = pattern
+            Countries.forNumber(pattern.removeSuffix("*"), preferred = home)?.let { country ->
+                row.findViewById<TextView>(R.id.country).apply {
+                    text = "${Countries.flag(country.iso)} ${countryName(country)}"
+                    visibility = View.VISIBLE
+                }
+            }
             row.findViewById<View>(R.id.remove).apply {
                 contentDescription = getString(R.string.list_remove_title, pattern)
                 setOnClickListener { confirmRemove(white, pattern) }
@@ -284,7 +419,7 @@ class MainActivity : Activity() {
         checkResult.setBackgroundResource(if (v.allow) R.drawable.bg_pill_allow else R.drawable.bg_pill_block)
         checkResult.setTextColor(getColor(if (v.allow) R.color.on_primary_container else R.color.on_danger_container))
         checkResult.text = getString(if (v.allow) R.string.check_allow else R.string.check_block) +
-            " · " + getString(reasonRes(v.reason))
+            " · " + reasonText(v.reason, settings.home)
     }
 
     // --- Блокирани обаждания ---------------------------------------------------------------
@@ -310,8 +445,9 @@ class MainActivity : Activity() {
         logMore.visibility = if (entries.size > LOG_ROWS) View.VISIBLE else View.GONE
         logMore.text = getString(R.string.log_more, LOG_ROWS, entries.size)
 
-        val locale = resources.configuration.locales[0]
+        val locale = appLocale()
         val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale)
+        val home = home()
         logBox.removeAllViews()
         for (e in entries.take(LOG_ROWS)) {
             val row = layoutInflater.inflate(R.layout.item_blocked, logBox, false)
@@ -320,8 +456,8 @@ class MainActivity : Activity() {
             val time = format.format(Date(e.time))
             row.findViewById<TextView>(R.id.number).text = if (hidden) getString(R.string.hidden_number) else e.number
             // При скрит номер причината е същата като заглавието, затова показваме само часа.
-            row.findViewById<TextView>(R.id.detail).text = if (hidden) time else "${reasonText(e.reason)} · $time"
-            val pattern = if (hidden) null else NumberRules.listPattern(e.number)
+            row.findViewById<TextView>(R.id.detail).text = if (hidden) time else "${logReasonText(e.reason, home)} · $time"
+            val pattern = if (hidden) null else NumberRules.listPattern(e.number, home)
             if (pattern != null) row.setOnClickListener { confirmAllow(pattern) }
             logBox.addView(row)
         }
@@ -349,9 +485,12 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun reasonText(r: Reason, home: Country): String =
+        if (r == Reason.HOME) getString(R.string.reason_home, countryName(home)) else getString(reasonRes(r))
+
     private fun reasonRes(r: Reason): Int = when (r) {
         Reason.FILTER_OFF -> R.string.reason_filter_off
-        Reason.BULGARIAN -> R.string.reason_bulgarian
+        Reason.HOME -> R.string.reason_home
         Reason.LOCAL -> R.string.reason_local
         Reason.HIDDEN_ALLOWED -> R.string.reason_hidden_allowed
         Reason.HIDDEN -> R.string.reason_hidden
@@ -363,9 +502,9 @@ class MainActivity : Activity() {
     }
 
     /** Записите до версия 1.1 пазят причината като български текст: превеждаме я към кода ѝ. */
-    private fun reasonText(code: String): String {
+    private fun logReasonText(code: String, home: Country): String {
         val reason = Reason.entries.firstOrNull { it.name == code } ?: LEGACY_REASONS[code]
-        return reason?.let { getString(reasonRes(it)) } ?: code
+        return reason?.let { reasonText(it, home) } ?: code
     }
 
     // --- Език, запис, помощни --------------------------------------------------------------
@@ -437,7 +576,7 @@ class MainActivity : Activity() {
         const val LEGACY_HIDDEN = "скрит номер"
         val LEGACY_REASONS = mapOf(
             "филтърът е изключен" to Reason.FILTER_OFF,
-            "български номер" to Reason.BULGARIAN,
+            "български номер" to Reason.HOME,
             "местен номер" to Reason.LOCAL,
             "скрит номер, разрешен" to Reason.HIDDEN_ALLOWED,
             "скрит номер" to Reason.HIDDEN,

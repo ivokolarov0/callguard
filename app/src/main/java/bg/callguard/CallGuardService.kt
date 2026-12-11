@@ -31,14 +31,16 @@ class CallGuardService : CallScreeningService() {
         // Търсенето в контактите и записът в лога са I/O, затова не ги правим на главната нишка.
         // Изключение тук не бива да убие процеса: на обаждането винаги се отговаря.
         Thread {
+            var home = Countries.DEFAULT
             val verdict = try {
                 val store = Store(this)
                 val settings = store.settings
+                home = settings.home
                 val isContact = NumberRules.needsContactCheck(number, settings) && Contacts.contains(this, number!!)
                 NumberRules.decide(number, isContact, settings, store.lists())
             } catch (e: Exception) {
                 Log.w(TAG, "screening failed, letting the call through", e)
-                Verdict(true, NumberRules.origin(number), Reason.ERROR)
+                Verdict(true, NumberRules.origin(number, home), Reason.ERROR)
             }
             main.post { respond(details, verdict.allow) }
             if (!verdict.allow) {
