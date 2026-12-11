@@ -33,6 +33,9 @@
     <string name="list_added_allow">%s винаги ще звъни</string>
     <string name="list_added_block">%s винаги ще се блокира</string>
     <string name="remove">Премахни</string>
+    <string name="list_remove_title">Да премахна %s?</string>
+    <string name="list_remove_allow_text">Обажданията от него отново ще минават през обичайните правила.</string>
+    <string name="list_remove_block_text">Обажданията от него отново ще минават през обичайните правила и може да звъннат.</string>
 
     <string name="check_title">Провери номер</string>
     <string name="check_hint">напр. +44 20 7946 0000</string>
@@ -44,6 +47,9 @@
     <string name="log_clear">Изчисти</string>
     <string name="log_empty">Още няма блокирани обаждания</string>
     <string name="log_tap_hint">Натисни номер, за да го пускаш винаги.</string>
+    <string name="log_more">Показани са последните %1$d от %2$d.</string>
+    <string name="log_clear_title">Да изчистя блокираните обаждания?</string>
+    <string name="log_clear_text">Списъкът ще бъде изтрит. Броячът на блокираните остава.</string>
     <string name="hidden_number">Скрит номер</string>
     <string name="log_allow_title">Винаги да пускам %s?</string>
     <string name="log_allow_text">Обажданията от този номер винаги ще звънят.</string>
@@ -60,6 +66,7 @@
     <string name="role_manual">Избери CallGuard в Приложения по подразбиране › Приложение за идентифициране на обаждащия се и спам</string>
 
     <string name="language_title">Език</string>
+    <string name="language_current">Език: %s</string>
 
     <string name="reason_filter_off">Филтърът е изключен</string>
     <string name="reason_bulgarian">Български номер</string>

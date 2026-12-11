@@ -36,6 +36,9 @@
     <string name="list_added_allow">%s will always ring</string>
     <string name="list_added_block">%s will always be blocked</string>
     <string name="remove">Remove</string>
+    <string name="list_remove_title">Remove %s?</string>
+    <string name="list_remove_allow_text">Calls from it will follow the normal rules again.</string>
+    <string name="list_remove_block_text">Calls from it will follow the normal rules again and may ring.</string>
 
     <string name="check_title">Check a number</string>
     <string name="check_hint">e.g. +44 20 7946 0000</string>
@@ -47,6 +50,9 @@
     <string name="log_clear">Clear</string>
     <string name="log_empty">No calls blocked yet</string>
     <string name="log_tap_hint">Tap a number to always allow it.</string>
+    <string name="log_more">Showing the latest %1$d of %2$d.</string>
+    <string name="log_clear_title">Clear blocked calls?</string>
+    <string name="log_clear_text">The list will be deleted. The blocked calls counter stays.</string>
     <string name="hidden_number">Hidden number</string>
     <string name="log_allow_title">Always allow %s?</string>
     <string name="log_allow_text">Calls from this number will always ring.</string>
@@ -63,6 +69,7 @@
     <string name="role_manual">Pick CallGuard under Default apps › Caller ID &amp; spam app</string>
 
     <string name="language_title">Language</string>
+    <string name="language_current">Language: %s</string>
     <string name="language_en" translatable="false">English</string>
     <string name="language_bg" translatable="false">Български</string>
 

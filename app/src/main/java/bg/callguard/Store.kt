@@ -48,12 +48,22 @@ class Store(context: Context) {
     }
 
     fun addBlocked(number: String, reason: String) = synchronized(LOCK) {
-        val entries = (read() + Entry(System.currentTimeMillis(), number, reason)).takeLast(MAX)
+        val before = read()
+        val total = totalOr(before.size) + 1
+        val entries = (before + Entry(System.currentTimeMillis(), number, reason)).takeLast(MAX)
         val tmp = File(logFile.path + ".tmp")
         tmp.writeText(entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
         tmp.renameTo(logFile)
+        prefs.edit().putLong(K_TOTAL, total).apply()
         touchLog()
     }
+
+    /** Колко обаждания са блокирани общо. Не се ограничава до [MAX] и не се нулира от [clear]. */
+    fun totalBlocked(): Long = synchronized(LOCK) { totalOr(read().size) }
+
+    /** Версиите до 1.2 нямат брояч: тогава започваме от броя записи в лога. */
+    private fun totalOr(logSize: Int): Long =
+        if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else logSize.toLong()
 
     /** Отворения екран се абонира тук, за да опресни списъка, щом се появи нов запис. */
     fun onLogChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
@@ -70,7 +80,9 @@ class Store(context: Context) {
     /** Най-новите първи. */
     fun blocked(): List<Entry> = synchronized(LOCK) { read().asReversed() }
 
+    /** Изтрива списъка, но пази общия брояч (записва го, ако още го няма). */
     fun clear() = synchronized(LOCK) {
+        prefs.edit().putLong(K_TOTAL, totalOr(read().size)).apply()
         logFile.delete()
         touchLog()
     }
@@ -93,6 +105,7 @@ class Store(context: Context) {
         private const val K_CONTACTS = "allow_contacts"
         private const val K_HIDDEN = "allow_hidden"
         private const val K_LOG_VERSION = "log_version"
+        private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
     }

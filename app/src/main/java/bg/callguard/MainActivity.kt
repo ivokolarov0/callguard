@@ -11,6 +11,7 @@ import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.telecom.TelecomManager
 import android.text.format.DateFormat
@@ -26,6 +27,7 @@ import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /** Един екран: състояние, настройки, списъци, проверка на номер, лог на блокираните. */
 class MainActivity : Activity() {
@@ -51,7 +53,10 @@ class MainActivity : Activity() {
     private lateinit var logEmpty: TextView
     private lateinit var logHint: TextView
     private lateinit var logBox: LinearLayout
+    private lateinit var logMore: TextView
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private val io = Executors.newSingleThreadExecutor()
+    private var roleRequestedAt = 0L
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Lang.wrap(newBase))
@@ -83,6 +88,7 @@ class MainActivity : Activity() {
         logEmpty = findViewById(R.id.logEmpty)
         logHint = findViewById(R.id.logHint)
         logBox = findViewById(R.id.logBox)
+        logMore = findViewById(R.id.logMore)
 
         // Стойностите се задават преди слушателите, за да не се запишат обратно при старт.
         val s = store.settings
@@ -104,11 +110,17 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
         findViewById<View>(R.id.addBlock).setOnClickListener { addToList(white = false) }
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
-        findViewById<View>(R.id.clearLog).setOnClickListener { store.clear() }
+        findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
         findViewById<View>(R.id.recordingButton).setOnClickListener { openCallSettings() }
 
         findViewById<TextView>(R.id.languageButton).apply {
-            text = Lang.current(this@MainActivity).uppercase(Locale.ROOT)
+            val lang = Lang.current(this@MainActivity)
+            text = lang.uppercase(Locale.ROOT)
+            // TalkBack чете описанието вместо "EN"/"BG", затова в него трябва да е и самият език.
+            contentDescription = getString(
+                R.string.language_current,
+                getString(if (lang == Lang.BG) R.string.language_bg else R.string.language_en),
+            )
             setOnClickListener { chooseLanguage() }
         }
         findViewById<TextView>(R.id.footer).text = getString(R.string.footer, versionName())
@@ -131,13 +143,20 @@ class MainActivity : Activity() {
         logListener = null
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        io.shutdown()
+    }
+
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_ROLE) {
             refreshStatus()
-            if (!hasRole()) {
-                // Ако диалогът е бил отказан повече пъти, системата не го показва повече.
+            // След два отказа системата не показва диалога и връща отказ веднага. Само тогава
+            // пращаме потребителя в настройките; ако е натиснал "Отказ" сам, оставаме тук.
+            val dialogSkipped = SystemClock.elapsedRealtime() - roleRequestedAt < ROLE_DIALOG_SKIPPED_MS
+            if (!hasRole() && dialogSkipped) {
                 toast(getString(R.string.role_manual))
                 tryStart(Intent(AndroidSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
             }
@@ -161,6 +180,7 @@ class MainActivity : Activity() {
             toast(getString(R.string.role_unavailable))
             return
         }
+        roleRequestedAt = SystemClock.elapsedRealtime()
         @Suppress("DEPRECATION")
         startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), REQ_ROLE)
     }
@@ -244,12 +264,24 @@ class MainActivity : Activity() {
             val row = layoutInflater.inflate(R.layout.item_list_entry, box, false)
             row.findViewById<View>(R.id.dot).setBackgroundResource(if (white) R.drawable.dot_allow else R.drawable.dot_block)
             row.findViewById<TextView>(R.id.number).text = pattern
-            row.findViewById<View>(R.id.remove).setOnClickListener {
-                store.removeFromList(white, pattern)
-                refreshLists()
+            row.findViewById<View>(R.id.remove).apply {
+                contentDescription = getString(R.string.list_remove_title, pattern)
+                setOnClickListener { confirmRemove(white, pattern) }
             }
             box.addView(row)
         }
+    }
+
+    private fun confirmRemove(white: Boolean, pattern: String) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.list_remove_title, pattern))
+            .setMessage(if (white) R.string.list_remove_allow_text else R.string.list_remove_block_text)
+            .setPositiveButton(R.string.remove) { _, _ ->
+                store.removeFromList(white, pattern)
+                refreshLists()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     // --- Провери номер ---------------------------------------------------------------------
@@ -269,29 +301,51 @@ class MainActivity : Activity() {
 
     // --- Блокирани обаждания ---------------------------------------------------------------
 
+    /** Файлът се чете във фонова нишка; на екрана се показват само последните [LOG_ROWS] записа. */
     private fun refreshLog() {
-        val entries = store.blocked()
-        blockedCount.text = if (entries.isEmpty()) {
+        io.execute {
+            val entries = store.blocked()
+            val total = store.totalBlocked()
+            runOnUiThread { if (!isDestroyed) showLog(entries, total) }
+        }
+    }
+
+    private fun showLog(entries: List<Store.Entry>, total: Long) {
+        blockedCount.text = if (total == 0L) {
             getString(R.string.log_empty)
         } else {
-            resources.getQuantityString(R.plurals.blocked_count, entries.size, entries.size)
+            val n = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            resources.getQuantityString(R.plurals.blocked_count, n, n)
         }
         logEmpty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
         logHint.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        logMore.visibility = if (entries.size > LOG_ROWS) View.VISIBLE else View.GONE
+        logMore.text = getString(R.string.log_more, LOG_ROWS, entries.size)
 
         val locale = resources.configuration.locales[0]
         val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale)
         logBox.removeAllViews()
-        for (e in entries) {
+        for (e in entries.take(LOG_ROWS)) {
             val row = layoutInflater.inflate(R.layout.item_blocked, logBox, false)
             // До версия 1.1 скритият номер се пазеше като текста "скрит номер".
             val hidden = e.number.isBlank() || e.number == LEGACY_HIDDEN
+            val time = format.format(Date(e.time))
             row.findViewById<TextView>(R.id.number).text = if (hidden) getString(R.string.hidden_number) else e.number
-            row.findViewById<TextView>(R.id.detail).text = "${reasonText(e.reason)} · ${format.format(Date(e.time))}"
+            // При скрит номер причината е същата като заглавието, затова показваме само часа.
+            row.findViewById<TextView>(R.id.detail).text = if (hidden) time else "${reasonText(e.reason)} · $time"
             val pattern = if (hidden) null else NumberRules.listPattern(e.number)
             if (pattern != null) row.setOnClickListener { confirmAllow(pattern) }
             logBox.addView(row)
         }
+    }
+
+    private fun confirmClear() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.log_clear_title)
+            .setMessage(R.string.log_clear_text)
+            .setPositiveButton(R.string.log_clear) { _, _ -> store.clear() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun confirmAllow(pattern: String) {
@@ -390,6 +444,8 @@ class MainActivity : Activity() {
     private companion object {
         const val REQ_ROLE = 1
         const val REQ_CONTACTS = 2
+        const val LOG_ROWS = 50
+        const val ROLE_DIALOG_SKIPPED_MS = 500L
         const val LEGACY_HIDDEN = "скрит номер"
         val LEGACY_REASONS = mapOf(
             "филтърът е изключен" to Reason.FILTER_OFF,

@@ -48,7 +48,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:background="@drawable/bg_chip"
-                android:contentDescription="@string/language_title"
                 android:drawableStart="@drawable/ic_language"
                 android:drawablePadding="6dp"
                 android:drawableTint="@color/on_surface"
@@ -377,6 +376,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/logMore"
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Запис на разговори -->
