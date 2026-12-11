@@ -4,11 +4,9 @@
     <string name="app_name" translatable="false">CallGuard</string>
 
     <string name="status_on_title">Protection is on</string>
-    <string name="status_on_text">Calls from outside Bulgaria are blocked before they ring.</string>
+    <string name="status_on_text">Every incoming call is checked against your settings and lists before it rings.</string>
     <string name="status_off_title">Protection is off</string>
     <string name="status_off_text">Set CallGuard as your caller ID &amp; spam app to start blocking calls.</string>
-    <string name="status_paused_title">Filter is paused</string>
-    <string name="status_paused_text">Turn the filter back on below to block calls again.</string>
     <string name="enable">Turn on protection</string>
     <plurals name="blocked_count">
         <item quantity="one">%d call blocked</item>
@@ -16,8 +14,8 @@
     </plurals>
 
     <string name="settings_title">Settings</string>
-    <string name="setting_enabled">Filter</string>
-    <string name="setting_enabled_desc">Block calls from foreign numbers</string>
+    <string name="setting_enabled">Block foreign numbers</string>
+    <string name="setting_enabled_desc">Calls from outside Bulgaria (+359). Your lists work either way</string>
     <string name="setting_contacts">Allow foreign contacts</string>
     <string name="setting_contacts_desc">Foreign numbers saved in your contacts still ring</string>
     <string name="setting_hidden">Allow hidden numbers</string>
@@ -73,7 +71,7 @@
     <string name="language_en" translatable="false">English</string>
     <string name="language_bg" translatable="false">Български</string>
 
-    <string name="reason_filter_off">Filter is off</string>
+    <string name="reason_filter_off">Foreign numbers allowed</string>
     <string name="reason_bulgarian">Bulgarian number</string>
     <string name="reason_local">Local number</string>
     <string name="reason_hidden_allowed">Hidden number, allowed</string>

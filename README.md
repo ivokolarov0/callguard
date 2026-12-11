@@ -1,6 +1,7 @@
 # CallGuard
 
-A personal Android call blocker that rejects incoming calls from numbers outside Bulgaria.
+A personal Android call blocker. Keep your own lists of numbers to always allow or always block,
+from any country, and optionally block every call from outside Bulgaria.
 No INTERNET permission, no ads, no analytics, no cloud.
 
 ## Why
@@ -21,7 +22,10 @@ The rules are checked top to bottom, and the first one that matches wins.
 | On your blocked list | Reject, from any country, Bulgarian numbers and contacts included |
 | `+359…`, `00359…` | Allow |
 | National format (`0888…`) and short numbers (112, 1xx) | Allow |
-| `+XX…` or `00XX…` (not 359) | Reject, unless it's in your contacts and that option is on |
+| `+XX…` or `00XX…` (not 359) | Reject, unless it's in your contacts and that option is on. Allowed when "Block foreign numbers" is off |
+
+Turning off "Block foreign numbers" only turns off the country rule. Your lists and the hidden-number
+setting keep working, so you can use CallGuard with your own lists only.
 
 ### Allowed and blocked lists
 

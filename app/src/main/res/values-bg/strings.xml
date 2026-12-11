@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="status_on_title">Защитата е включена</string>
-    <string name="status_on_text">Обажданията от чужбина се блокират, преди да звъннат.</string>
+    <string name="status_on_text">Всяко входящо обаждане се проверява по настройките и списъците ти, преди да звънне.</string>
     <string name="status_off_title">Защитата е изключена</string>
     <string name="status_off_text">Задай CallGuard като приложение за идентифициране на обаждания и спам, за да започне да блокира.</string>
-    <string name="status_paused_title">Филтърът е на пауза</string>
-    <string name="status_paused_text">Включи филтъра отдолу, за да блокира отново.</string>
     <string name="enable">Включи защитата</string>
     <plurals name="blocked_count">
         <item quantity="one">%d блокирано обаждане</item>
@@ -13,8 +11,8 @@
     </plurals>
 
     <string name="settings_title">Настройки</string>
-    <string name="setting_enabled">Филтър</string>
-    <string name="setting_enabled_desc">Блокирай обаждания от чужди номера</string>
+    <string name="setting_enabled">Блокирай чужди номера</string>
+    <string name="setting_enabled_desc">Обаждания извън България (+359). Списъците работят и без това</string>
     <string name="setting_contacts">Пускай чужди контакти</string>
     <string name="setting_contacts_desc">Чужди номера от контактите ти звънят нормално</string>
     <string name="setting_hidden">Пускай скрити номера</string>
@@ -68,7 +66,7 @@
     <string name="language_title">Език</string>
     <string name="language_current">Език: %s</string>
 
-    <string name="reason_filter_off">Филтърът е изключен</string>
+    <string name="reason_filter_off">Чуждите номера са разрешени</string>
     <string name="reason_bulgarian">Български номер</string>
     <string name="reason_local">Местен номер</string>
     <string name="reason_hidden_allowed">Скрит номер, разрешен</string>

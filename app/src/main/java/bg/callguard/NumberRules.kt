@@ -91,29 +91,32 @@ object NumberRules {
         settings.enabled && settings.allowContacts && origin(raw) == Origin.FOREIGN
 
     /**
-     * Ред на проверките: изключен филтър -> скрит номер -> бял/черен списък -> държава -> контакти.
+     * Ред на проверките: скрит номер -> бял/черен списък -> държава -> контакти.
+     * [Settings.enabled] изключва само блокирането на чужди номера: списъците и правилото за скрити
+     * номера работят винаги, за да може приложението да се ползва и само със собствени списъци.
      * Ако номерът съвпада и с двата списъка, печели по-конкретният запис (точен номер пред префикс,
      * по-дълъг префикс пред по-къс); при равенство печели белият.
      */
     fun decide(raw: String?, isContact: Boolean, settings: Settings, lists: NumberLists = NumberLists()): Verdict {
         val origin = origin(raw)
-        if (!settings.enabled) return Verdict(true, origin, Reason.FILTER_OFF)
-        if (origin != Origin.HIDDEN) {
-            val number = canonical(raw)
-            val white = bestMatch(lists.white, number)
-            val black = bestMatch(lists.black, number)
-            if (white >= 0 && white >= black) return Verdict(true, origin, Reason.WHITELIST)
-            if (black >= 0) return Verdict(false, origin, Reason.BLACKLIST)
+        if (origin == Origin.HIDDEN) {
+            return if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
+            else Verdict(false, origin, Reason.HIDDEN)
         }
+        val number = canonical(raw)
+        val white = bestMatch(lists.white, number)
+        val black = bestMatch(lists.black, number)
+        if (white >= 0 && white >= black) return Verdict(true, origin, Reason.WHITELIST)
+        if (black >= 0) return Verdict(false, origin, Reason.BLACKLIST)
         return when (origin) {
             Origin.BULGARIA -> Verdict(true, origin, Reason.BULGARIAN)
             Origin.LOCAL -> Verdict(true, origin, Reason.LOCAL)
-            Origin.HIDDEN ->
-                if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
-                else Verdict(false, origin, Reason.HIDDEN)
-            Origin.FOREIGN ->
-                if (settings.allowContacts && isContact) Verdict(true, origin, Reason.FOREIGN_CONTACT)
-                else Verdict(false, origin, Reason.FOREIGN)
+            Origin.FOREIGN -> when {
+                !settings.enabled -> Verdict(true, origin, Reason.FILTER_OFF)
+                settings.allowContacts && isContact -> Verdict(true, origin, Reason.FOREIGN_CONTACT)
+                else -> Verdict(false, origin, Reason.FOREIGN)
+            }
+            Origin.HIDDEN -> error("handled above")
         }
     }
 }

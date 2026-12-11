@@ -186,8 +186,8 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val held = hasRole()
-        val on = held && swEnabled.isChecked
+        // Защитата работи, щом CallGuard има ролята: списъците и скритите номера не зависят от филтъра по държава.
+        val on = hasRole()
         val fg = getColor(if (on) R.color.on_primary_container else R.color.on_warning_container)
         statusCard.setBackgroundResource(if (on) R.drawable.bg_status_on else R.drawable.bg_status_off)
         statusIcon.setImageResource(if (on) R.drawable.ic_shield_check else R.drawable.ic_shield_alert)
@@ -195,21 +195,9 @@ class MainActivity : Activity() {
         statusTitle.setTextColor(fg)
         statusText.setTextColor(fg)
         blockedCount.setTextColor(fg)
-        statusTitle.setText(
-            when {
-                !held -> R.string.status_off_title
-                !on -> R.string.status_paused_title
-                else -> R.string.status_on_title
-            },
-        )
-        statusText.setText(
-            when {
-                !held -> R.string.status_off_text
-                !on -> R.string.status_paused_text
-                else -> R.string.status_on_text
-            },
-        )
-        enableButton.visibility = if (held) View.GONE else View.VISIBLE
+        statusTitle.setText(if (on) R.string.status_on_title else R.string.status_off_title)
+        statusText.setText(if (on) R.string.status_on_text else R.string.status_off_text)
+        enableButton.visibility = if (on) View.GONE else View.VISIBLE
     }
 
     // --- Настройки -------------------------------------------------------------------------

@@ -64,10 +64,15 @@ class NumberRulesTest {
         assertFalse(allowed("", s = Settings(allowHidden = false)))
     }
 
-    @Test fun disabledFilterAllowsEverything() {
+    @Test fun foreignBlockingOffOnlyStopsTheCountryRule() {
         val off = Settings(enabled = false, allowHidden = false)
         assertTrue(allowed("+442079460000", s = off))
-        assertTrue(allowed(null, s = off))
+        assertEquals(Reason.FILTER_OFF, NumberRules.decide("+442079460000", false, off).reason)
+        // Правилото за скрити номера и списъците работят и без блокиране по държава.
+        assertFalse(allowed(null, s = off))
+        assertFalse(listed("+442079460000", black = setOf("+44*"), s = off))
+        assertFalse(listed("+359888123456", black = setOf("+359888123456"), s = off))
+        assertTrue(listed("+442079460000", white = setOf("+44*"), s = off))
     }
 
     private fun listed(number: String?, white: Set<String> = emptySet(), black: Set<String> = emptySet(),
@@ -115,11 +120,10 @@ class NumberRulesTest {
         assertTrue(listed("+442079460000", white = setOf("+44*"), black = setOf("+44*")))
     }
 
-    @Test fun blacklistBeatsContactsAndListsSkipHiddenOrDisabled() {
+    @Test fun blacklistBeatsContactsAndListsSkipHidden() {
         assertFalse(listed("+442079460000", black = setOf("+442079460000"), contact = true))
         assertTrue(listed(null, black = setOf("+44*")))
         assertFalse(listed(null, white = setOf("+44*"), s = Settings(allowHidden = false)))
-        assertTrue(listed("+359888123456", black = setOf("+359888123456"), s = Settings(enabled = false)))
     }
 
     @Test fun contactCheckOnlyWhenItMatters() {
