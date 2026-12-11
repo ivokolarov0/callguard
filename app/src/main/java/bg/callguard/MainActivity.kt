@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -66,6 +67,7 @@ class MainActivity : Activity() {
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val io = Executors.newSingleThreadExecutor()
     private var roleRequestedAt = 0L
+    private var contactsAskedAt = 0L
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Lang.wrap(newBase))
@@ -137,8 +139,6 @@ class MainActivity : Activity() {
             setOnClickListener { chooseLanguage() }
         }
         findViewById<TextView>(R.id.footer).text = getString(R.string.footer, versionName())
-
-        if (savedInstanceState == null && s.allowContacts && !Contacts.canRead(this)) askContacts()
     }
 
     override fun onResume() {
@@ -180,6 +180,19 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshContactsHint()
+        if (requestCode != REQ_CONTACTS || Contacts.canRead(this)) return
+        // След два отказа системата не показва диалога и връща отказ веднага. Тогава отваряме
+        // настройките на приложението, където достъпът се дава на ръка, а превключвателят остава
+        // включен с бележката под него. Ако потребителят е отказал сам в диалога, изключваме го:
+        // достъпът до контактите не е задължителен.
+        val dialogSkipped = SystemClock.elapsedRealtime() - contactsAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)
+        if (dialogSkipped) {
+            toast(getString(R.string.contacts_manual))
+            tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } else {
+            swContacts.isChecked = false
+        }
     }
 
     // --- Състояние -------------------------------------------------------------------------
@@ -317,8 +330,11 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Пита за контактите само когато потребителят включи превключвателя или натисне бележката. */
     private fun askContacts() {
-        if (!Contacts.canRead(this)) requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS)
+        if (Contacts.canRead(this)) return
+        contactsAskedAt = SystemClock.elapsedRealtime()
+        requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS)
     }
 
     private fun refreshContactsHint() {
@@ -573,6 +589,7 @@ class MainActivity : Activity() {
         const val REQ_CONTACTS = 2
         const val LOG_ROWS = 50
         const val ROLE_DIALOG_SKIPPED_MS = 500L
+        const val PERMISSION_DIALOG_SKIPPED_MS = 500L
         const val LEGACY_HIDDEN = "скрит номер"
         val LEGACY_REASONS = mapOf(
             "филтърът е изключен" to Reason.FILTER_OFF,

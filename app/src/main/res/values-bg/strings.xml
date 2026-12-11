@@ -17,7 +17,7 @@
     <string name="setting_enabled">Блокирай чужди номера</string>
     <string name="setting_enabled_desc">Обаждания извън %1$s. Списъците работят и без това</string>
     <string name="setting_contacts">Пускай чужди контакти</string>
-    <string name="setting_contacts_desc">Чужди номера от контактите ти звънят нормално</string>
+    <string name="setting_contacts_desc">Чужди номера от контактите ти звънят нормално. Иска достъп до контактите</string>
     <string name="setting_hidden">Пускай скрити номера</string>
     <string name="setting_hidden_desc">Private и Unknown. Изключи, за да ги блокираш</string>
     <string name="contacts_denied">CallGuard няма достъп до контактите, затова и чуждите контакти се блокират. Натисни, за да разрешиш.</string>
@@ -67,6 +67,7 @@
 
     <string name="footer">Без интернет · Без реклами · Без проследяване · v%s</string>
     <string name="role_unavailable">Телефонът не поддържа филтриране на обаждания.</string>
+    <string name="contacts_manual">Разреши „Контакти“ в Разрешения</string>
     <string name="role_manual">Избери CallGuard в Приложения по подразбиране › Приложение за идентифициране на обаждащия се и спам</string>
 
     <string name="language_title">Език</string>

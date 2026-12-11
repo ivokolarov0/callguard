@@ -18,7 +18,9 @@ class Store(context: Context) {
     var settings: Settings
         get() = Settings(
             enabled = prefs.getBoolean(K_ENABLED, true),
-            allowContacts = prefs.getBoolean(K_CONTACTS, true),
+            // Без запис: включено само ако достъпът до контактите вече е даден (стари версии го
+            // искаха при старт), иначе изключено. Нова инсталация не пита за контактите сама.
+            allowContacts = prefs.getBoolean(K_CONTACTS, Contacts.canRead(app)),
             allowHidden = prefs.getBoolean(K_HIDDEN, true),
             home = home(),
         )

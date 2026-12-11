@@ -87,7 +87,8 @@ Rejected calls don't ring, don't show a notification, and are added to a list in
 
 - Android 10+ (minSdk 29)
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
-- The only permission is `READ_CONTACTS`, used for the contacts exception
+- The only permission is `READ_CONTACTS`, used for the contacts exception. It's optional: the app
+  asks for it only when you turn on "Allow foreign contacts"
 
 ## Build
 
@@ -105,9 +106,10 @@ corner. It follows your phone's light or dark theme.
 
 1. Copy the APK to your phone and open it (allow "Install unknown apps"),
    or over USB: `adb install -r app-debug.apk`.
-2. Open CallGuard and allow access to your contacts.
-3. Check that "Your country" is right, and change it if it isn't.
-4. Tap "Turn on protection" and pick CallGuard as the "Caller ID & spam app".
+2. Open CallGuard and check that "Your country" is right, and change it if it isn't.
+3. Tap "Turn on protection" and pick CallGuard as the "Caller ID & spam app".
+4. Optional: turn on "Allow foreign contacts" and allow access to your contacts, so foreign numbers
+   saved in your contacts still ring. Turn it off again to stop using your contacts.
 
 Tap a number in the blocked calls list to add it to your allowed list.
 
