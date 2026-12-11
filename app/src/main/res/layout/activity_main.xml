@@ -427,29 +427,6 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Запис на разговори -->
-        <LinearLayout style="@style/Card">
-
-            <TextView
-                style="@style/SectionTitle"
-                android:text="@string/recording_title" />
-
-            <TextView
-                style="@style/Text.Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/recording_desc" />
-
-            <Button
-                android:id="@+id/recordingButton"
-                style="@style/Btn.Text"
-                android:layout_width="wrap_content"
-                android:layout_marginStart="-12dp"
-                android:layout_marginTop="6dp"
-                android:text="@string/recording_button" />
-        </LinearLayout>
-
         <TextView
             android:id="@+id/footer"
             style="@style/Text.Caption"

@@ -15,7 +15,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
-import android.telecom.TelecomManager
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.DateFormat
@@ -126,7 +125,6 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
-        findViewById<View>(R.id.recordingButton).setOnClickListener { openCallSettings() }
 
         findViewById<TextView>(R.id.languageButton).apply {
             val lang = Lang.current(this@MainActivity)
@@ -534,10 +532,6 @@ class MainActivity : Activity() {
                 Lang.set(this, Lang.ALL[which])
             }
             .show()
-    }
-
-    private fun openCallSettings() {
-        if (!tryStart(Intent(TelecomManager.ACTION_SHOW_CALL_SETTINGS))) toast(getString(R.string.recording_failed))
     }
 
     private fun drawEdgeToEdge() {

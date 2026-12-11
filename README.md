@@ -139,5 +139,4 @@ Tap a number in the blocked calls list to add it to your allowed list.
 - The country table is built in and may miss a recent change to a country's numbering plan.
   If a national prefix is wrong, list entries may not match both formats of a number;
   `+…` entries always work.
-- Call recording isn't built in. A button in the app opens your phone app's call settings, where
-  recording may be available.
+- Doesn't record calls.

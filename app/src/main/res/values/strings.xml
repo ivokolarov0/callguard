@@ -63,11 +63,6 @@
     <string name="allow">Allow</string>
     <string name="cancel">Cancel</string>
 
-    <string name="recording_title">Call recording</string>
-    <string name="recording_desc">CallGuard doesn\'t record calls. Your phone app may have recording built in; use it for personal purposes only.</string>
-    <string name="recording_button">Open call settings</string>
-    <string name="recording_failed">Couldn\'t open call settings.</string>
-
     <string name="footer">No internet · No ads · No tracking · v%s</string>
     <string name="role_unavailable">This phone doesn\'t support call screening.</string>
     <string name="contacts_manual">Turn on Contacts under Permissions</string>

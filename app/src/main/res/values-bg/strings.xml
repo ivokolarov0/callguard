@@ -60,11 +60,6 @@
     <string name="allow">Пускай</string>
     <string name="cancel">Отказ</string>
 
-    <string name="recording_title">Запис на разговори</string>
-    <string name="recording_desc">CallGuard не записва разговори. Телефонното приложение може да има вграден запис; ползвай го само за лични цели.</string>
-    <string name="recording_button">Отвори настройките на обажданията</string>
-    <string name="recording_failed">Не успях да отворя настройките на обажданията.</string>
-
     <string name="footer">Без интернет · Без реклами · Без проследяване · v%s</string>
     <string name="role_unavailable">Телефонът не поддържа филтриране на обаждания.</string>
     <string name="contacts_manual">Разреши „Контакти“ в Разрешения</string>
