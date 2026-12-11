@@ -6,8 +6,9 @@
 # Signing: Android only installs an update over the app if both are signed with the same key.
 # Every release so far is a debug build signed with the owner's debug key, so this workflow signs
 # with that same key, stored as the repository secret ANDROID_DEBUG_KEYSTORE_BASE64 (the base64 of
-# ~/.android/debug.keystore; how to set it is in the README under "Releases"). It reaches Gradle
-# through CALLGUARD_KEYSTORE (see app/build.gradle.kts), and is checked before and after the build.
+# ~/.android/debug.keystore; how to set it is in the README under "Releases"). The workflow signs
+# the built APK with it using apksigner, so this works for any tag whatever its build file says,
+# and checks the key before signing and the certificate after.
 # Without the secret a release fails here; a hand-run build uses a throwaway debug key.
 name: Android app
 
@@ -75,19 +76,30 @@ jobs:
             echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 holds a different key (${key:-not a debug keystore}), not the one that signed earlier releases ($CERT_SHA256). Set it again from that computer, see the README under Releases"
             exit 1
           fi
-          echo "CALLGUARD_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+          echo "RELEASE_KEYSTORE=$keystore" >> "$GITHUB_ENV"
 
       - name: Test and build
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Sign
         run: |
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/CallGuard.apk"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "APKSIGNER=$tools/apksigner" >> "$GITHUB_ENV"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          if [ -z "$RELEASE_KEYSTORE" ]; then
+            cp "$apk" "$RUNNER_TEMP/CallGuard.apk"
+            exit 0
+          fi
+          # Replaces the signature Gradle put on the APK. "android" and "androiddebugkey" are the
+          # fixed password and alias of every debug keystore, not secrets.
+          "$tools/apksigner" sign --ks "$RELEASE_KEYSTORE" --ks-pass pass:android \
+            --ks-key-alias androiddebugkey --key-pass pass:android \
+            --out "$RUNNER_TEMP/CallGuard.apk" "$apk"
 
       - name: Check the signing certificate
         if: env.KEYSTORE_BASE64 != ''
         run: |
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          echo "apksigner from $tools"
-          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/CallGuard.apk" > "$RUNNER_TEMP/certs.txt"
+          "$APKSIGNER" verify --print-certs "$RUNNER_TEMP/CallGuard.apk" > "$RUNNER_TEMP/certs.txt"
           cat "$RUNNER_TEMP/certs.txt"
           # "Signer #1 certificate SHA-256 digest: …" or "V2 Signer: certificate SHA-256 digest: …",
           # depending on the apksigner version; every signer must be the release key
