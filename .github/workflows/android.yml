@@ -6,7 +6,8 @@
 # Signing: Android only installs an update over the app if both are signed with the same key.
 # Every release so far is a debug build signed with the owner's debug key, so this workflow signs
 # with that same key, stored as the repository secret ANDROID_DEBUG_KEYSTORE_BASE64 (the base64 of
-# ~/.android/debug.keystore; how to set it is in the README under "Releases").
+# ~/.android/debug.keystore; how to set it is in the README under "Releases"). It reaches Gradle
+# through CALLGUARD_KEYSTORE (see app/build.gradle.kts), and is checked before and after the build.
 # Without the secret a release fails here; a hand-run build uses a throwaway debug key.
 name: Android app
 
@@ -61,12 +62,20 @@ jobs:
             echo "::warning::No signing key: this APK is signed with a throwaway debug key and won't update an installed CallGuard"
             exit 0
           fi
-          mkdir -p ~/.android
+          keystore="$RUNNER_TEMP/debug.keystore"
           # line breaks or spaces sneak in when the secret is pasted or piped: drop them
-          if ! printf %s "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore 2>/dev/null; then
+          if ! printf %s "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$keystore" 2>/dev/null; then
             echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 isn't base64. Set it again, see the README under Releases"
             exit 1
           fi
+          # Debug keystores use the password "android"
+          key=$(keytool -list -v -keystore "$keystore" -storepass android -alias androiddebugkey 2>&1 \
+            | sed -n 's/^.*SHA256: //p' | tr -d ':' | tr A-F a-f)
+          if [ "$key" != "$CERT_SHA256" ]; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE_BASE64 holds a different key (${key:-not a debug keystore}), not the one that signed earlier releases ($CERT_SHA256). Set it again from that computer, see the README under Releases"
+            exit 1
+          fi
+          echo "CALLGUARD_KEYSTORE=$keystore" >> "$GITHUB_ENV"
 
       - name: Test and build
         run: |
@@ -80,9 +89,9 @@ jobs:
           echo "apksigner from $tools"
           "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/CallGuard.apk" > "$RUNNER_TEMP/certs.txt"
           cat "$RUNNER_TEMP/certs.txt"
-          # "Signer #1 certificate SHA-256 digest: …", or "Signer (minSdkVersion=…) certificate …"
-          # in some apksigner versions; every signer must be the release key
-          cert=$(sed -n 's/^Signer.* certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | sort -u)
+          # "Signer #1 certificate SHA-256 digest: …" or "V2 Signer: certificate SHA-256 digest: …",
+          # depending on the apksigner version; every signer must be the release key
+          cert=$(sed -n 's/^.*Signer.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | sort -u)
           if [ "$cert" != "$CERT_SHA256" ]; then
             echo "::error::The APK is signed with certificate $cert, not the release key $CERT_SHA256. Phones with CallGuard installed couldn't update to it."
             exit 1

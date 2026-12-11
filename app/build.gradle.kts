@@ -15,6 +15,14 @@ android {
         versionName = "1.6"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            // The release workflow points this at the key that signed 1.0 and later (the owner's
+            // debug key), so its APKs install as updates. Locally ~/.android/debug.keystore is used.
+            System.getenv("CALLGUARD_KEYSTORE")?.let { storeFile = file(it) }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
