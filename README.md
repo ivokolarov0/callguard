@@ -49,7 +49,7 @@ Rejected calls don't ring, don't show a notification, and are added to a list in
 ```
 
 The APK ends up in `app/build/outputs/apk/debug/app-debug.apk`. A prebuilt APK is available under
-[Releases](https://github.com/ivokolarov0/call-blocker/releases).
+[Releases](https://github.com/ivokolarov0/callguard/releases).
 
 ## Install
 
