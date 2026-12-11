@@ -99,6 +99,25 @@ Rejected calls don't ring, don't show a notification, and are added to a list in
 The APK ends up in `app/build/outputs/apk/debug/app-debug.apk`. A prebuilt APK is available under
 [Releases](https://github.com/ivokolarov0/callguard/releases).
 
+## Releases
+
+Bump `versionCode` and `versionName` in `app/build.gradle.kts`, push, and publish a GitHub release
+tagged `v` + `versionName` (for example `v1.6`). The "Android app" workflow then runs the tests,
+builds the APK and attaches it to the release as `CallGuard.apk`, with its SHA-256 in the notes.
+It stops if the tag doesn't match `versionName`.
+
+Android only installs an update when it's signed with the same key as the installed app. Releases
+are signed with the owner's debug key, which the workflow reads from the repository secret
+`ANDROID_DEBUG_KEYSTORE_BASE64`. Set it once, from the computer that built the earlier releases:
+
+```
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.android\debug.keystore")) | gh secret set ANDROID_DEBUG_KEYSTORE_BASE64 -R ivokolarov0/callguard
+```
+
+The workflow checks the certificate and fails if the APK is signed with any other key. Run by hand
+from the Actions tab, it builds a branch and keeps the APK as a workflow artifact; give it a tag to
+attach the APK to that release instead.
+
 ## Install
 
 The app is in English by default. Switch to Bulgarian with the language button in the top-right
