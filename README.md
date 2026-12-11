@@ -4,6 +4,31 @@ A personal Android call blocker. Keep your own lists of numbers to always allow 
 from any country, and optionally block every call from outside your own country.
 No INTERNET permission, no ads, no analytics, no cloud.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/main.png" width="200" alt="Main screen: protection is on, 47 calls blocked, settings"></td>
+    <td><img src="docs/screenshots/lists.png" width="200" alt="Your lists: allowed and blocked numbers and prefixes"></td>
+    <td><img src="docs/screenshots/check-and-blocked.png" width="200" alt="Check a number, and the list of blocked calls"></td>
+  </tr>
+  <tr>
+    <td align="center">Status and settings</td>
+    <td align="center">Allowed and blocked lists</td>
+    <td align="center">Check a number, blocked calls</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/country.png" width="200" alt="Picking your country from the built-in list"></td>
+    <td><img src="docs/screenshots/dark-theme.png" width="200" alt="The main screen with the dark theme"></td>
+    <td></td>
+  </tr>
+  <tr>
+    <td align="center">Pick your country</td>
+    <td align="center">Dark theme</td>
+    <td></td>
+  </tr>
+</table>
+
 ## Why
 
 I started getting 2–3 robocalls every day and had no way to stop them. The blocking apps I found
