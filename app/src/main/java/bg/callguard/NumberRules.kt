@@ -20,6 +20,11 @@ data class Settings(
      * скритите номера. Късите номера (112, 1xx) винаги минават.
      */
     val onlyContacts: Boolean = false,
+    /**
+     * Защитата е на пауза ([Protection]): всяко обаждане минава, без да се гледат другите правила.
+     * Store го чете от [Store.pausedUntil], но не го записва с останалите настройки.
+     */
+    val paused: Boolean = false,
 )
 
 /** Какво да пише в известието за пуснато обаждане: държавата и дали номерът е в белия списък. */
@@ -36,7 +41,7 @@ data class NumberLists(
 
 /** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonText), за да се превежда. */
 enum class Reason {
-    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, NOT_CONTACT, ERROR;
+    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, NOT_CONTACT, ERROR, PAUSED;
 
     companion object {
         /** Причината от лога. Записите до версия 1.1 я пазят като български текст, а не като код. */
@@ -157,6 +162,7 @@ object NumberRules {
      * за чужди номера.
      */
     fun needsContactCheck(raw: String?, settings: Settings, lists: NumberLists = NumberLists()): Boolean {
+        if (settings.paused) return false
         val origin = origin(raw, settings.home)
         if (origin == Origin.HIDDEN || listVerdict(raw, origin, settings, lists) != null) return false
         if (settings.onlyContacts && !isShort(raw, settings.home)) return true
@@ -184,8 +190,8 @@ object NumberRules {
     }
 
     /**
-     * Пуснатото обаждане влиза в "Последни обаждания", ако е решено от правилото за държавата или
-     * като контакт: оттам номерът се блокира с едно натискане. Номерата от списъците вече са решени,
+     * Пуснатото обаждане влиза в "Последни обаждания", ако е решено от правилото за държавата, като
+     * контакт или от паузата: оттам номерът се блокира с едно натискане. Номерата от списъците вече са решени,
      * скритият номер не може да се блокира, а късите (112) не бива.
      */
     fun isRecentCall(raw: String?, verdict: Verdict, home: Country): Boolean =
@@ -194,7 +200,7 @@ object NumberRules {
             verdict.origin != Origin.HIDDEN &&
             !isShort(raw, home)
 
-    private val RECENT_REASONS = setOf(Reason.HOME, Reason.LOCAL, Reason.FOREIGN_CONTACT, Reason.FILTER_OFF)
+    private val RECENT_REASONS = setOf(Reason.HOME, Reason.LOCAL, Reason.FOREIGN_CONTACT, Reason.FILTER_OFF, Reason.PAUSED)
 
     /**
      * Известие "Обаждане от Австрия" за пуснато обаждане от чужд номер, който не е в контактите.
@@ -208,7 +214,8 @@ object NumberRules {
     }
 
     /**
-     * Ред на проверките: скрит номер -> бял/черен списък -> само контакти -> държава -> чужди контакти.
+     * Ред на проверките: пауза -> скрит номер -> бял/черен списък -> само контакти -> държава -> чужди контакти.
+     * Паузата пуска всичко, и черния списък, и скритите номера.
      * [Settings.enabled] изключва само блокирането на чужди номера: списъците, правилото за скрити
      * номера и "Само контакти" работят винаги, за да може приложението да се ползва и без филтъра по държава.
      * [contactsReadable] = false (няма достъп до контактите) спира "Само контакти": по-добре да
@@ -222,6 +229,7 @@ object NumberRules {
         contactsReadable: Boolean = true,
     ): Verdict {
         val origin = origin(raw, settings.home)
+        if (settings.paused) return Verdict(true, origin, Reason.PAUSED)
         if (origin == Origin.HIDDEN) {
             return if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
             else Verdict(false, origin, Reason.HIDDEN)

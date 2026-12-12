@@ -83,6 +83,8 @@ class CallGuardService : CallScreeningService() {
                 } catch (e: Exception) {
                     Log.w(TAG, "could not write the blocked-calls log", e)
                 }
+                // "Блокирани днес" в уиджета.
+                ProtectionWidget.update(this)
                 try {
                     if (Store(this).notifyMode == NotifyMode.EVERY_CALL) {
                         Notifier.blockedCall(this, number?.trim().orEmpty(), verdict.reason.name, home, action)
@@ -92,6 +94,7 @@ class CallGuardService : CallScreeningService() {
                 }
             }
             val outcome = when {
+                verdict.reason == Reason.PAUSED -> "пуснат, защитата е на пауза"
                 verdict.allow -> "пуснат"
                 action == BlockAction.SILENCE -> "заглушен"
                 else -> "отхвърлен"
