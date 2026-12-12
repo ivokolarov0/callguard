@@ -177,6 +177,25 @@ object NumberRules {
         return null
     }
 
+    /** Номерът е в белия или черния списък, като точен номер или по префикс. */
+    fun isListed(raw: String?, home: Country, lists: NumberLists): Boolean {
+        val number = canonical(raw, home)
+        return number.isNotEmpty() && (bestMatch(lists.white, number) >= 0 || bestMatch(lists.black, number) >= 0)
+    }
+
+    /**
+     * Пуснатото обаждане влиза в "Последни обаждания", ако е решено от правилото за държавата или
+     * като контакт: оттам номерът се блокира с едно натискане. Номерата от списъците вече са решени,
+     * скритият номер не може да се блокира, а късите (112) не бива.
+     */
+    fun isRecentCall(raw: String?, verdict: Verdict, home: Country): Boolean =
+        verdict.allow &&
+            verdict.reason in RECENT_REASONS &&
+            verdict.origin != Origin.HIDDEN &&
+            !isShort(raw, home)
+
+    private val RECENT_REASONS = setOf(Reason.HOME, Reason.LOCAL, Reason.FOREIGN_CONTACT, Reason.FILTER_OFF)
+
     /**
      * Известие "Обаждане от Австрия" за пуснато обаждане от чужд номер, който не е в контактите.
      * За номера от своята държава и за контакти няма: там телефонът показва достатъчно сам.

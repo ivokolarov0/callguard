@@ -309,6 +309,29 @@ class NumberRulesTest {
         assertNull(NumberRules.callerNotice(null, false, NumberRules.decide(null, false, on), on))
     }
 
+    @Test fun recentCallsKeepNumbersLetThroughByTheCountryRuleOrAsContacts() {
+        fun recent(number: String?, contact: Boolean = false, s: Settings = defaults, lists: NumberLists = NumberLists()) =
+            NumberRules.isRecentCall(number, NumberRules.decide(number, contact, s, lists), s.home)
+        assertTrue(recent("+359888123456"))
+        assertTrue(recent("0888123456"))
+        assertTrue(recent("+447700900123", contact = true))
+        assertTrue(recent("+447700900123", s = defaults.copy(enabled = false)))
+        // Блокираните са в своя лог, а списъците, скритите и късите номера не се блокират оттук.
+        assertFalse(recent("+447700900123"))
+        assertFalse(recent("+359888123456", lists = NumberLists(white = setOf("+359888123456"))))
+        assertFalse(recent(null))
+        assertFalse(recent("112"))
+        assertFalse(recent("1888"))
+    }
+
+    @Test fun isListedMatchesExactNumbersAndPrefixesInEitherList() {
+        val lists = NumberLists(white = setOf("+359888123456"), black = setOf("+44*"))
+        assertTrue(NumberRules.isListed("0888123456", bg, lists))
+        assertTrue(NumberRules.isListed("+447700900123", bg, lists))
+        assertFalse(NumberRules.isListed("0888123457", bg, lists))
+        assertFalse(NumberRules.isListed("", bg, lists))
+    }
+
     @Test fun flagIsBuiltFromRegionalIndicators() {
         assertEquals("🇧🇬", Countries.flag("BG"))
     }

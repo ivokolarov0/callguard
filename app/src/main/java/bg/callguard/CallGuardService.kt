@@ -68,6 +68,14 @@ class CallGuardService : CallScreeningService() {
                     Log.w(TAG, "could not show the caller's country", e)
                 }
             }
+            if (NumberRules.isRecentCall(number, verdict, home)) {
+                try {
+                    // В международен вид: националният формат зависи от държавата, а тя може да се смени.
+                    Store(this).addRecent(NumberRules.canonical(number, home), verdict.reason.name)
+                } catch (e: Exception) {
+                    Log.w(TAG, "could not write the recent-calls log", e)
+                }
+            }
             if (!verdict.allow) {
                 try {
                     // Причината се пази като код, а скритият номер като "", за да се показват на избрания език.

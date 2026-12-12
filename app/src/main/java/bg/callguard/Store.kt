@@ -13,7 +13,8 @@ import java.util.Locale
 
 /**
  * Настройки в SharedPreferences, лог на последните [MAX] блокирани обаждания във файл и
- * статистика ([Stats]) в отделен файл, която не се трие заедно с лога.
+ * статистика ([Stats]) в отделен файл, която не се трие заедно с лога. Пуснатите обаждания, които
+ * могат да се блокират оттам, са в трети файл ([recent]).
  */
 class Store(context: Context) {
 
@@ -23,6 +24,7 @@ class Store(context: Context) {
     private val prefs = app.getSharedPreferences("callguard", Context.MODE_PRIVATE)
     private val logFile = File(app.filesDir, "blocked.log")
     private val statsFile = File(app.filesDir, "stats.txt")
+    private val recentFile = File(app.filesDir, "recent.log")
 
     var settings: Settings
         get() = Settings(
@@ -244,9 +246,36 @@ class Store(context: Context) {
         touchLog()
     }
 
-    private fun read(): List<Entry> {
-        if (!logFile.exists()) return emptyList()
-        return logFile.readLines().mapNotNull { line ->
+    /**
+     * Пуснатото обаждане в "Последни обаждания" (последните [RECENT_MAX]), за да се блокира номерът
+     * с едно натискане. Като лога на блокираните: остава само на телефона и се трие с [clearRecent].
+     */
+    fun addRecent(number: String, reason: String) = synchronized(LOCK) {
+        val entries = (read(recentFile) + Entry(System.currentTimeMillis(), number, reason)).takeLast(RECENT_MAX)
+        writeAtomic(recentFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
+        touchRecent()
+    }
+
+    /** Най-новите първи. */
+    fun recent(): List<Entry> = synchronized(LOCK) { read(recentFile).asReversed() }
+
+    fun clearRecent() = synchronized(LOCK) {
+        recentFile.delete()
+        touchRecent()
+    }
+
+    /** Като [onLogChanged], но за "Последни обаждания": пуснатото обаждане не презарежда лога и статистиката. */
+    fun onRecentChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_RECENT_VERSION) listener() }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        return l
+    }
+
+    private fun touchRecent() = prefs.edit().putLong(K_RECENT_VERSION, System.nanoTime()).apply()
+
+    private fun read(file: File = logFile): List<Entry> {
+        if (!file.exists()) return emptyList()
+        return file.readLines().mapNotNull { line ->
             val p = line.split('\t')
             val time = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             if (p.size < 3) null else Entry(time, p[1], p[2])
@@ -257,6 +286,7 @@ class Store(context: Context) {
 
     companion object {
         const val MAX = 200
+        const val RECENT_MAX = 50
 
         /** Денят от 1970-01-01 по местно време. */
         fun day(time: Long): Long = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
@@ -270,6 +300,7 @@ class Store(context: Context) {
         private const val K_SHOW_COUNTRY = "show_country"
         private const val K_ONLY_CONTACTS = "only_contacts"
         private const val K_LOG_VERSION = "log_version"
+        private const val K_RECENT_VERSION = "recent_version"
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"

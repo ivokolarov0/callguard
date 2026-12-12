@@ -91,6 +91,15 @@
     <string name="stats_reset_title">Да нулирам статистиката?</string>
     <string name="stats_reset_text">Числата тук започват отначало. Списъкът с блокираните обаждания и броячът остават.</string>
 
+    <string name="recent_title">Последни обаждания</string>
+    <string name="recent_empty">Тук се появяват обажданията, които звънят, за да блокираш номер с едно натискане.</string>
+    <string name="recent_hint">Обаждания, които са звънели. Номерата от списъците ти не се показват.</string>
+    <string name="recent_block">Блокирай</string>
+    <string name="recent_block_desc">Винаги блокирай %s</string>
+    <string name="recent_choice_text">Добави номера в един от списъците си.</string>
+    <string name="recent_clear_title">Да изчистя последните обаждания?</string>
+    <string name="recent_clear_text">Списъкът ще бъде изтрит. Пуснатите и блокираните номера остават.</string>
+
     <string name="log_title">Блокирани обаждания</string>
     <string name="log_clear">Изчисти</string>
     <string name="log_empty">Още няма блокирани обаждания</string>
