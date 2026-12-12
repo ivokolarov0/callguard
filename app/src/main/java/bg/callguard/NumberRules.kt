@@ -192,13 +192,15 @@ object NumberRules {
     /**
      * Пуснатото обаждане влиза в "Последни обаждания", ако е решено от правилото за държавата, като
      * контакт или от паузата: оттам номерът се блокира с едно натискане. Номерата от списъците вече са решени,
-     * скритият номер не може да се блокира, а късите (112) не бива.
+     * скритият номер не може да се блокира, а късите (112) не бива. По време на пауза номер от черния
+     * списък също минава, но не влиза: иначе би изместил непознатите номера от файла.
      */
-    fun isRecentCall(raw: String?, verdict: Verdict, home: Country): Boolean =
+    fun isRecentCall(raw: String?, verdict: Verdict, home: Country, lists: NumberLists = NumberLists()): Boolean =
         verdict.allow &&
             verdict.reason in RECENT_REASONS &&
             verdict.origin != Origin.HIDDEN &&
-            !isShort(raw, home)
+            !isShort(raw, home) &&
+            !(verdict.reason == Reason.PAUSED && isListed(raw, home, lists))
 
     private val RECENT_REASONS = setOf(Reason.HOME, Reason.LOCAL, Reason.FOREIGN_CONTACT, Reason.FILTER_OFF, Reason.PAUSED)
 
@@ -215,7 +217,7 @@ object NumberRules {
 
     /**
      * Ред на проверките: пауза -> скрит номер -> бял/черен списък -> само контакти -> държава -> чужди контакти.
-     * Паузата пуска всичко, и черния списък, и скритите номера.
+     * Паузата пуска всичко, и черния списък, и скритите номера; номер от белия списък пак е WHITELIST.
      * [Settings.enabled] изключва само блокирането на чужди номера: списъците, правилото за скрити
      * номера и "Само контакти" работят винаги, за да може приложението да се ползва и без филтъра по държава.
      * [contactsReadable] = false (няма достъп до контактите) спира "Само контакти": по-добре да
@@ -229,7 +231,10 @@ object NumberRules {
         contactsReadable: Boolean = true,
     ): Verdict {
         val origin = origin(raw, settings.home)
-        if (settings.paused) return Verdict(true, origin, Reason.PAUSED)
+        if (settings.paused) {
+            // Белият списък пуска и без пауза: причината остава, за да пише "в списъка" в известието.
+            return listVerdict(raw, origin, settings, lists)?.takeIf { it.allow } ?: Verdict(true, origin, Reason.PAUSED)
+        }
         if (origin == Origin.HIDDEN) {
             return if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
             else Verdict(false, origin, Reason.HIDDEN)

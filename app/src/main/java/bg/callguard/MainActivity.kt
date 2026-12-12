@@ -305,8 +305,10 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_ROLE) {
+            // Потребителят е натиснал "Включи защитата": стара пауза отпреди загубата на ролята не
+            // бива да я държи изключена. resume() опреснява и плочката, и уиджета.
+            if (hasRole() && store.pausedUntil != 0L) Protection.resume(this) else Protection.changed(this)
             refreshStatus()
-            Protection.changed(this)
             // След два отказа системата не показва диалога и връща отказ веднага. Само тогава
             // пращаме потребителя в настройките; ако е натиснал "Отказ" сам, оставаме тук.
             val dialogSkipped = SystemClock.elapsedRealtime() - roleRequestedAt < ROLE_DIALOG_SKIPPED_MS
@@ -412,8 +414,8 @@ class MainActivity : Activity() {
             .setTitle(R.string.pause_title)
             .setItems(labels) { _, which ->
                 val until = if (which == 0) System.currentTimeMillis() + Protection.QUICK_PAUSE_MS else Protection.FOREVER
+                // Екранът се опреснява от слушателя на паузата (onResume), както при "Включи отново".
                 Protection.pause(this, until)
-                onPauseChanged()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

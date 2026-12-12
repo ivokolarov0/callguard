@@ -21,6 +21,9 @@ object Protection {
     /** Плочката и уиджетът спират защитата за толкова: забравената пауза свършва сама. */
     const val QUICK_PAUSE_MS = 60 * 60 * 1000L
 
+    /** Най-дългата пауза с край. [Store.pausedUntil] скъсява по-дълга (напр. след връщане на часовника). */
+    const val MAX_TIMED_PAUSE_MS = QUICK_PAUSE_MS
+
     private const val TAG = "CallGuard"
 
     /** Без ролята системата не пита CallGuard за обажданията, т.е. защитата е изключена. */
@@ -40,9 +43,15 @@ object Protection {
         changed(context)
     }
 
-    /** От плочката и уиджета: включена защита спира за [QUICK_PAUSE_MS], а спряната се включва. */
+    /** Пауза за [QUICK_PAUSE_MS] от плочката и уиджета. */
+    fun quickPause(context: Context) = pause(context, System.currentTimeMillis() + QUICK_PAUSE_MS)
+
+    /**
+     * От плочката: включена защита спира за [QUICK_PAUSE_MS], а спряната се включва. Плочката се
+     * опреснява при всяко отваряне на панела, затова показва това, което ще направи натискането.
+     */
     fun toggle(context: Context) {
-        if (pausedUntil(context) != 0L) resume(context) else pause(context, System.currentTimeMillis() + QUICK_PAUSE_MS)
+        if (pausedUntil(context) != 0L) resume(context) else quickPause(context)
     }
 
     /** Опреснява плочката и уиджета. Вика се и при отваряне на екрана: ролята може да е сменена отвън. */

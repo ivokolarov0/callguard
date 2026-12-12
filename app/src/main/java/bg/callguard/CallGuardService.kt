@@ -35,6 +35,7 @@ class CallGuardService : CallScreeningService() {
         Thread {
             var home = Countries.DEFAULT
             var settings: Settings? = null
+            var lists = NumberLists()
             var checked = false
             var isContact = false
             var action = BlockAction.REJECT
@@ -44,7 +45,7 @@ class CallGuardService : CallScreeningService() {
                 val s = store.settings
                 settings = s
                 home = s.home
-                val lists = store.lists()
+                lists = store.lists()
                 checked = NumberRules.needsContactCheck(number, s, lists)
                 // Без достъп до контактите или при грешка в търсенето "Пускай само контакти" не блокира:
                 // всеки номер би изглеждал непознат. Достъпът се проверява веднъж, в самото търсене.
@@ -68,7 +69,7 @@ class CallGuardService : CallScreeningService() {
                     Log.w(TAG, "could not show the caller's country", e)
                 }
             }
-            if (NumberRules.isRecentCall(number, verdict, home)) {
+            if (NumberRules.isRecentCall(number, verdict, home, lists)) {
                 try {
                     // В международен вид: националният формат зависи от държавата, а тя може да се смени.
                     Store(this).addRecent(NumberRules.canonical(number, home), verdict.reason.name)

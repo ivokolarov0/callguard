@@ -97,9 +97,24 @@ class Store(context: Context) {
     /**
      * До кога е на пауза защитата ([Protection]): 0 = не е, [Protection.FOREVER] = докато не се
      * включи наново. Изтеклата пауза се чете като 0, затова за края ѝ не трябва аларма.
+     *
+     * Краят е по часовника на телефона. Ако часовникът се върне назад, паузата би се удължила, затова
+     * се скъсява до [Protection.MAX_TIMED_PAUSE_MS] от сега: по-дълга пауза с край не се задава.
      */
     var pausedUntil: Long
-        get() = prefs.getLong(K_PAUSED_UNTIL, 0).takeIf { it > System.currentTimeMillis() } ?: 0
+        get() = synchronized(LOCK) {
+            val now = System.currentTimeMillis()
+            val until = prefs.getLong(K_PAUSED_UNTIL, 0)
+            when {
+                until <= now -> 0
+                until != Protection.FOREVER && until > now + Protection.MAX_TIMED_PAUSE_MS -> {
+                    val clamped = now + Protection.MAX_TIMED_PAUSE_MS
+                    prefs.edit().putLong(K_PAUSED_UNTIL, clamped).apply()
+                    clamped
+                }
+                else -> until
+            }
+        }
         set(value) = prefs.edit().putLong(K_PAUSED_UNTIL, value).apply()
 
     /** Отвореният екран следи паузата: плочката в бързите настройки я сменя и над него. */

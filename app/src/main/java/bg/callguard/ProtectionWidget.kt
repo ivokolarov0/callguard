@@ -14,8 +14,9 @@ import java.util.concurrent.Executors
 
 /**
  * Уиджетът на началния екран: дали защитата е включена, колко обаждания са блокирани днес и бутон
- * за пауза за час или за включване отново. Опреснява се при всяка смяна ([update]), а в полунощ и
- * в края на паузата с аларма, която не буди телефона: уиджетът се вижда чак когато екранът светне.
+ * за пауза за час или за включване отново. Опреснява се при всяка смяна ([update]), а в полунощ, в
+ * края на паузата и поне веднъж на час с аларма, която не буди телефона: уиджетът се вижда чак
+ * когато екранът светне.
  */
 class ProtectionWidget : AppWidgetProvider() {
 
@@ -32,11 +33,16 @@ class ProtectionWidget : AppWidgetProvider() {
     /**
      * Бутонът и алармата. Отделно от [ProtectionWidget], което е exported заради системата: иначе
      * всяко приложение би могло да спре защитата.
+     *
+     * Бутонът носи действието, което показва, а не "превключи": уиджетът може да е остарял (алармата
+     * за края на паузата закъснява), и тогава "Включи" не бива да пуска нова пауза. Без ролята
+     * паузата няма смисъл: само опресняваме, за да се види "Настрой".
      */
     class ActionReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                ACTION_TOGGLE -> Protection.toggle(context)
+                ACTION_PAUSE -> if (Protection.hasRole(context)) Protection.quickPause(context) else update(context)
+                ACTION_RESUME -> Protection.resume(context)
                 ACTION_REFRESH -> update(context)
                 else -> return
             }
@@ -47,8 +53,10 @@ class ProtectionWidget : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "CallGuard"
-        private const val ACTION_TOGGLE = "bg.callguard.WIDGET_TOGGLE"
+        private const val ACTION_PAUSE = "bg.callguard.WIDGET_PAUSE"
+        private const val ACTION_RESUME = "bg.callguard.WIDGET_RESUME"
         private const val ACTION_REFRESH = "bg.callguard.WIDGET_REFRESH"
+        private const val ROLE_CHECK_MS = 60 * 60 * 1000L
 
         /** Една нишка: опресняванията вървят по ред и последното показва последното състояние. */
         private val io = Executors.newSingleThreadExecutor()
@@ -128,28 +136,33 @@ class ProtectionWidget : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(android.R.id.background, open)
             // Без ролята паузата няма смисъл: бутонът отваря приложението, където се настройва.
-            views.setOnClickPendingIntent(R.id.widgetButton, if (role) toggleIntent(context) else open)
+            views.setOnClickPendingIntent(
+                R.id.widgetButton,
+                when {
+                    !role -> open
+                    on -> actionIntent(context, ACTION_PAUSE)
+                    else -> actionIntent(context, ACTION_RESUME)
+                },
+            )
             manager.updateAppWidget(ids, views)
 
             // Броят "днес" започва отначало в полунощ, а паузата свършва сама: тогава уиджетът се опреснява.
+            // И поне веднъж на час: ролята може да се отнеме от настройките (друго приложение за спам),
+            // а за това системата не съобщава. Алармата не буди телефона, затова не харчи батерия.
             val now = System.currentTimeMillis()
-            var next = Notifier.nextTime(0, now)
+            var next = minOf(Notifier.nextTime(0, now), now + ROLE_CHECK_MS)
             if (until in (now + 1) until Protection.FOREVER) next = minOf(next, until)
             alarms?.set(AlarmManager.RTC, next, refreshIntent(context))
         }
 
-        private fun toggleIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        /** Различните action-и правят PendingIntent-ите различни. */
+        private fun actionIntent(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
             context,
             0,
-            Intent(context, ActionReceiver::class.java).setAction(ACTION_TOGGLE),
+            Intent(context, ActionReceiver::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        private fun refreshIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
-            context,
-            0,
-            Intent(context, ActionReceiver::class.java).setAction(ACTION_REFRESH),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        private fun refreshIntent(context: Context): PendingIntent = actionIntent(context, ACTION_REFRESH)
     }
 }
