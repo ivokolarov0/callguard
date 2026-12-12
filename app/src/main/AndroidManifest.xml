@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Единственото разрешение: за да пуска чужди номера, които са в контактите. -->
+    <!-- По желание: за да пуска чужди номера, които са в контактите. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- По желание: за известието с държавата на обаждащия се (Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"

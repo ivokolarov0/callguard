@@ -8,6 +8,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
@@ -52,6 +53,8 @@ class MainActivity : Activity() {
     private lateinit var swContacts: Switch
     private lateinit var swHidden: Switch
     private lateinit var contactsHint: TextView
+    private lateinit var swShowCountry: Switch
+    private lateinit var notifyHint: TextView
     private lateinit var listInput: EditText
     private lateinit var allowedTitle: TextView
     private lateinit var allowedBox: LinearLayout
@@ -67,6 +70,7 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var roleRequestedAt = 0L
     private var contactsAskedAt = 0L
+    private var notifyAskedAt = 0L
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Lang.wrap(newBase))
@@ -90,6 +94,8 @@ class MainActivity : Activity() {
         swContacts = findViewById(R.id.swContacts)
         swHidden = findViewById(R.id.swHidden)
         contactsHint = findViewById(R.id.contactsHint)
+        swShowCountry = findViewById(R.id.swShowCountry)
+        notifyHint = findViewById(R.id.notifyHint)
         listInput = findViewById(R.id.listInput)
         allowedTitle = findViewById(R.id.allowedTitle)
         allowedBox = findViewById(R.id.allowedBox)
@@ -107,17 +113,24 @@ class MainActivity : Activity() {
         swEnabled.isChecked = s.enabled
         swContacts.isChecked = s.allowContacts
         swHidden.isChecked = s.allowHidden
+        swShowCountry.isChecked = s.showCountry
         swEnabled.setOnCheckedChangeListener { _, _ -> saveSettings() }
         swContacts.setOnCheckedChangeListener { _, checked ->
             saveSettings()
             if (checked) askContacts()
         }
         swHidden.setOnCheckedChangeListener { _, _ -> saveSettings() }
+        swShowCountry.setOnCheckedChangeListener { _, checked ->
+            saveSettings()
+            if (checked) askNotifications()
+        }
         findViewById<View>(R.id.rowCountry).setOnClickListener { chooseHomeCountry() }
         findViewById<View>(R.id.rowEnabled).setOnClickListener { swEnabled.toggle() }
         findViewById<View>(R.id.rowContacts).setOnClickListener { swContacts.toggle() }
         findViewById<View>(R.id.rowHidden).setOnClickListener { swHidden.toggle() }
+        findViewById<View>(R.id.rowShowCountry).setOnClickListener { swShowCountry.toggle() }
         contactsHint.setOnClickListener { askContacts() }
+        notifyHint.setOnClickListener { askNotifications() }
 
         enableButton.setOnClickListener { requestRole() }
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
@@ -144,6 +157,7 @@ class MainActivity : Activity() {
         refreshStatus()
         refreshCountry()
         refreshContactsHint()
+        refreshNotifyHint()
         refreshLists()
         refreshLog()
         logListener = store.onLogChanged { refreshLog() }
@@ -178,6 +192,13 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshContactsHint()
+        refreshNotifyHint()
+        // Прекъсната заявка (напр. при пресъздаване на екрана) не е отказ: нищо не променяме.
+        if (grantResults.isEmpty()) return
+        if (requestCode == REQ_NOTIFY) {
+            onNotificationsResult(permissions)
+            return
+        }
         if (requestCode != REQ_CONTACTS || Contacts.canRead(this)) return
         // След два отказа системата не показва диалога и връща отказ веднага. Тогава отваряме
         // настройките на приложението, където достъпът се дава на ръка, а превключвателят остава
@@ -232,9 +253,11 @@ class MainActivity : Activity() {
             enabled = swEnabled.isChecked,
             allowContacts = swContacts.isChecked,
             allowHidden = swHidden.isChecked,
+            showCountry = swShowCountry.isChecked,
         )
         refreshStatus()
         refreshContactsHint()
+        refreshNotifyHint()
     }
 
     private fun home(): Country = store.settings.home
@@ -259,8 +282,7 @@ class MainActivity : Activity() {
 
     private fun appLocale(): Locale = resources.configuration.locales[0]
 
-    private fun countryName(c: Country, locale: Locale = appLocale()): String =
-        Locale.Builder().setRegion(c.iso).build().getDisplayCountry(locale).ifEmpty { c.iso }
+    private fun countryName(c: Country, locale: Locale = appLocale()): String = Countries.name(c, locale)
 
     /** "🇧🇬 България · +359" */
     private fun countryLabel(c: Country): String = "${Countries.flag(c.iso)} ${countryName(c)} · +${c.code}"
@@ -336,7 +358,54 @@ class MainActivity : Activity() {
     }
 
     private fun refreshContactsHint() {
-        contactsHint.visibility = if (swContacts.isChecked && !Contacts.canRead(this)) View.VISIBLE else View.GONE
+        // Контактите трябват и на "Пускай чужди контакти", и на известието, за да не се показва за контакт.
+        val needed = swContacts.isChecked || swShowCountry.isChecked
+        contactsHint.visibility = if (needed && !Contacts.canRead(this)) View.VISIBLE else View.GONE
+        contactsHint.setText(if (swContacts.isChecked) R.string.contacts_denied else R.string.contacts_denied_notice)
+    }
+
+    /**
+     * Пита за известията (Android 13+), само когато потребителят включи "Показвай държавата". Пита и
+     * за контактите: без тях контактите не могат да се различат и също получават известие. Те не са
+     * задължителни: при отказ остава бележката под настройките.
+     */
+    private fun askNotifications() {
+        val wanted = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (!Contacts.canRead(this@MainActivity)) add(Manifest.permission.READ_CONTACTS)
+        }
+        if (wanted.isNotEmpty()) {
+            notifyAskedAt = SystemClock.elapsedRealtime()
+            requestPermissions(wanted.toTypedArray(), REQ_NOTIFY)
+        } else if (!CallerNotifier.canPost(this)) {
+            // Разрешението го има, но известията са спрени от настройките: там се пускат на ръка.
+            openNotificationSettings()
+        }
+    }
+
+    /** Същото като при контактите: отказ в диалога изключва превключвателя, пропуснат диалог отваря настройките. */
+    private fun onNotificationsResult(permissions: Array<out String>) {
+        if (CallerNotifier.canPost(this)) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Manifest.permission.POST_NOTIFICATIONS !in permissions) {
+            // Питахме само за контактите, а известията са спрени от настройките.
+            openNotificationSettings()
+            return
+        }
+        val dialogSkipped = SystemClock.elapsedRealtime() - notifyAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        if (dialogSkipped) openNotificationSettings() else swShowCountry.isChecked = false
+    }
+
+    private fun openNotificationSettings() {
+        toast(getString(R.string.notify_manual))
+        tryStart(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName)) ||
+            tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun refreshNotifyHint() {
+        notifyHint.visibility = if (swShowCountry.isChecked && !CallerNotifier.canPost(this)) View.VISIBLE else View.GONE
     }
 
     // --- Бял и черен списък ----------------------------------------------------------------
@@ -581,6 +650,7 @@ class MainActivity : Activity() {
     private companion object {
         const val REQ_ROLE = 1
         const val REQ_CONTACTS = 2
+        const val REQ_NOTIFY = 3
         const val LOG_ROWS = 50
         const val ROLE_DIALOG_SKIPPED_MS = 500L
         const val PERMISSION_DIALOG_SKIPPED_MS = 500L

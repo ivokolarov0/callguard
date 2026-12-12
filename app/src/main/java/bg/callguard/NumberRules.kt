@@ -13,7 +13,12 @@ data class Settings(
     val allowHidden: Boolean = true,
     /** Държавата на потребителя: нейните номера не са чужди, а националният формат се допълва с кода ѝ. */
     val home: Country = Countries.DEFAULT,
+    /** Известие с държавата при пуснато обаждане от чужд непознат номер. */
+    val showCountry: Boolean = false,
 )
+
+/** Какво да пише в известието за пуснато обаждане: държавата и дали номерът е в белия списък. */
+data class CallerNotice(val country: Country, val allowedList: Boolean)
 
 /**
  * Списъци, които потребителят попълва сам. Всеки запис е номер в каноничен вид ([NumberRules.canonical])
@@ -98,9 +103,20 @@ object NumberRules {
 
     private fun bestMatch(list: Set<String>, number: String): Int = list.maxOfOrNull { matchScore(it, number) } ?: -1
 
-    /** Контактите трябва да се проверят само ако от тях зависи решението. */
+    /** Контактите трябва да се проверят преди отговора само ако от тях зависи решението. */
     fun needsContactCheck(raw: String?, settings: Settings): Boolean =
         settings.enabled && settings.allowContacts && origin(raw, settings.home) == Origin.FOREIGN
+
+    /**
+     * Известие "Обаждане от Австрия" за пуснато обаждане от чужд номер, който не е в контактите.
+     * За номера от своята държава и за контакти няма: там телефонът показва достатъчно сам.
+     * С `isContact = false` казва дали изобщо има смисъл да се търси в контактите заради известието.
+     */
+    fun callerNotice(raw: String?, isContact: Boolean, verdict: Verdict, settings: Settings): CallerNotice? {
+        if (!settings.showCountry || !verdict.allow || verdict.origin != Origin.FOREIGN || isContact) return null
+        val country = Countries.forNumber(canonical(raw, settings.home), settings.home) ?: return null
+        return CallerNotice(country, allowedList = verdict.reason == Reason.WHITELIST)
+    }
 
     /**
      * Ред на проверките: скрит номер -> бял/черен списък -> държава -> контакти.
