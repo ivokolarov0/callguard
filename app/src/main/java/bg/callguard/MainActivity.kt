@@ -158,6 +158,11 @@ class MainActivity : Activity() {
         statsNumbers = findViewById(R.id.statsNumbers)
         statsSince = findViewById(R.id.statsSince)
         statsDays = savedInstanceState?.getInt(STATE_STATS_DAYS, 7) ?: 7
+        // Диалогът за разрешението може да надживее екрана (завъртане, смяна на темата).
+        contactsAskedAt = savedInstanceState?.getLong(STATE_CONTACTS_ASKED_AT) ?: 0L
+        contactsAskedBy = savedInstanceState?.getInt(STATE_CONTACTS_ASKED_BY)?.let { id ->
+            listOf(swContacts, swOnlyContacts).firstOrNull { it.id == id }
+        }
 
         // Стойностите се задават преди слушателите, за да не се запишат обратно при старт.
         val s = store.settings
@@ -186,7 +191,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.rowOnlyContacts).setOnClickListener { swOnlyContacts.toggle() }
         findViewById<View>(R.id.rowHidden).setOnClickListener { swHidden.toggle() }
         findViewById<View>(R.id.rowShowCountry).setOnClickListener { swShowCountry.toggle() }
-        contactsHint.setOnClickListener { askContacts(null) }
+        contactsHint.setOnClickListener { askContacts(hintSwitch()) }
         notifyHint.setOnClickListener { askNotifications() }
         findViewById<View>(R.id.rowNotify).setOnClickListener { chooseNotifyMode() }
         blockedNotifyHint.setOnClickListener { askBlockedNotifications(fromHint = true) }
@@ -245,6 +250,8 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_STATS_DAYS, statsDays)
+        outState.putLong(STATE_CONTACTS_ASKED_AT, contactsAskedAt)
+        contactsAskedBy?.let { outState.putInt(STATE_CONTACTS_ASKED_BY, it.id) }
     }
 
     override fun onPause() {
@@ -302,10 +309,9 @@ class MainActivity : Activity() {
             toast(getString(R.string.contacts_manual))
             tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         } else {
-            // От бележката: изключваме всичко, което без контактите не работи (без известието за държавата).
-            val asker = contactsAskedBy
-            if (asker != null) asker.isChecked = false
-            else listOf(swContacts, swOnlyContacts).forEach { it.isChecked = false }
+            // Изключваме само превключвателя, заради който е поискан достъпът (от бележката: този, за
+            // който е текстът ѝ). Известието за държавата има своя бележка и не се пипа.
+            contactsAskedBy?.isChecked = false
         }
     }
 
@@ -460,12 +466,19 @@ class MainActivity : Activity() {
         val needed = swOnlyContacts.isChecked || swContacts.isChecked || swShowCountry.isChecked
         contactsHint.visibility = if (needed && !Contacts.canRead(this)) View.VISIBLE else View.GONE
         contactsHint.setText(
-            when {
-                swOnlyContacts.isChecked -> R.string.contacts_denied_only
-                swContacts.isChecked -> R.string.contacts_denied
+            when (hintSwitch()) {
+                swOnlyContacts -> R.string.contacts_denied_only
+                swContacts -> R.string.contacts_denied
                 else -> R.string.contacts_denied_notice
             }
         )
+    }
+
+    /** За кой превключвател е бележката за контактите; null = само за известието за държавата. */
+    private fun hintSwitch(): Switch? = when {
+        swOnlyContacts.isChecked -> swOnlyContacts
+        swContacts.isChecked -> swContacts
+        else -> null
     }
 
     /**
@@ -722,13 +735,20 @@ class MainActivity : Activity() {
         if (number.isBlank()) return
         val settings = store.settings
         val lists = store.lists()
-        val isContact = NumberRules.needsContactCheck(number, settings, lists) && Contacts.contains(this, number)
-        val v = NumberRules.decide(number, isContact, settings, lists, contactsReadable = Contacts.canRead(this))
+        // Търсенето в контактите е I/O: правим го във фонова нишка, както при истинско обаждане.
+        io.execute {
+            val found = if (NumberRules.needsContactCheck(number, settings, lists)) Contacts.lookup(this, number) else false
+            val v = NumberRules.decide(number, found == true, settings, lists, contactsReadable = found != null)
+            runOnUiThread { if (!isDestroyed) showCheckResult(v, settings.home) }
+        }
+    }
+
+    private fun showCheckResult(v: Verdict, home: Country) {
         checkResult.visibility = View.VISIBLE
         checkResult.setBackgroundResource(if (v.allow) R.drawable.bg_pill_allow else R.drawable.bg_pill_block)
         checkResult.setTextColor(getColor(if (v.allow) R.color.on_primary_container else R.color.on_danger_container))
         checkResult.text = getString(if (v.allow) R.string.check_allow else R.string.check_block) +
-            " · " + reasonText(v.reason, settings.home)
+            " · " + reasonText(v.reason, home)
     }
 
     // --- Блокирани обаждания ---------------------------------------------------------------
@@ -958,5 +978,7 @@ class MainActivity : Activity() {
         private const val PERMISSION_DIALOG_SKIPPED_MS = 500L
         private const val TOP_ROWS = 5
         private const val STATE_STATS_DAYS = "stats_days"
+        private const val STATE_CONTACTS_ASKED_AT = "contacts_asked_at"
+        private const val STATE_CONTACTS_ASKED_BY = "contacts_asked_by"
     }
 }

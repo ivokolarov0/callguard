@@ -129,10 +129,26 @@ object NumberRules {
     /** Най-много толкова цифри има къс номер (112, 1xx, 116 000). */
     private const val SHORT_MAX = 6
 
-    /** Къс номер: без код на държава и до [SHORT_MAX] цифри (112, 150, 1888). */
+    /** В държави с такива кратки номера ([SMALL_NUMBERING]) къс е само номер до толкова цифри (112, 999). */
+    private const val EMERGENCY_MAX = 3
+
+    /**
+     * Държави, в които и обикновените номера са до [SHORT_MAX] цифри (Фолкланди 5, Ниуе 4,
+     * Андора 6…). Там дължината не отличава служебен номер от абонат.
+     */
+    private val SMALL_NUMBERING = setOf(
+        "AD", "CK", "FK", "FO", "GL", "KI", "NC", "NF", "NU", "PM",
+        "SB", "SH", "SR", "TK", "TO", "TV", "VU", "WF", "WS",
+    )
+
+    /**
+     * Къс номер: без код на държава и до [SHORT_MAX] цифри (112, 150, 1888), а в държавите от
+     * [SMALL_NUMBERING] до [EMERGENCY_MAX] цифри.
+     */
     fun isShort(raw: String?, home: Country): Boolean {
         val n = normalize(raw)
-        return n.isNotEmpty() && international(n, home) == null && n.length <= SHORT_MAX
+        val max = if (home.iso in SMALL_NUMBERING) EMERGENCY_MAX else SHORT_MAX
+        return n.isNotEmpty() && international(n, home) == null && n.length <= max
     }
 
     /**

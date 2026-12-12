@@ -60,8 +60,11 @@ setting keep working, so you can use CallGuard with your own lists only.
 "Allow only contacts" is off by default and doesn't depend on "Block foreign numbers". A contact
 still goes through the rules below it, so a foreign contact rings only if "Allow foreign contacts"
 is on too (or "Block foreign numbers" is off). Short numbers are numbers of up to 6 digits without
-a country code. If CallGuard can't read your contacts, this rule is skipped so calls still ring,
-and the main screen shows a warning.
+a country code; in countries where ordinary numbers are that short too (the Falklands, Andorra,
+Greenland and a few others), only numbers of up to 3 digits count. A caller can fake a short
+number, and such a call still rings. If CallGuard can't read your contacts, or the lookup fails,
+this rule is skipped so calls still ring, and the main screen shows a warning when access is
+missing. Contacts in a work profile count as contacts.
 
 ### Countries
 

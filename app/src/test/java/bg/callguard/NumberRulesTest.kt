@@ -235,6 +235,11 @@ class NumberRulesTest {
         for (n in listOf("112", "150", "1888")) {
             assertEquals(n, Reason.LOCAL, onlyContactsVerdict(n).reason)
         }
+        // Където и абонатите имат до 6 цифри (Фолкландите: 5), къс е само спешният номер.
+        val fk = onlyContacts.copy(home = country("FK"))
+        assertFalse(NumberRules.isShort("21234", country("FK")))
+        assertEquals(Reason.NOT_CONTACT, onlyContactsVerdict("21234", s = fk).reason)
+        assertTrue(onlyContactsVerdict("999", s = fk).allow)
         // Черният списък важи и за късите номера.
         assertFalse(onlyContactsVerdict("150", lists = NumberLists(black = setOf("+359150"))).allow)
     }
