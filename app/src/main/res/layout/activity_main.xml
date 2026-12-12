@@ -373,6 +373,128 @@
                 android:visibility="gone" />
         </LinearLayout>
 
+        <!-- Статистика -->
+        <LinearLayout style="@style/Card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SectionTitle"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/stats_title" />
+
+                <Button
+                    android:id="@+id/resetStats"
+                    style="@style/Btn.Text"
+                    android:layout_width="wrap_content"
+                    android:visibility="gone"
+                    android:text="@string/stats_reset" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/statsEmpty"
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/stats_empty"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/statsContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/range7"
+                        style="@style/Text.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="@string/stats_range_7" />
+
+                    <TextView
+                        android:id="@+id/range30"
+                        style="@style/Text.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="8dp"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="@string/stats_range_30" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/statsSummary"
+                    style="@style/Text.BodyMedium"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" />
+
+                <bg.callguard.BarChartView
+                    android:id="@+id/statsChart"
+                    android:layout_width="match_parent"
+                    android:layout_height="140dp"
+                    android:layout_marginTop="8dp" />
+
+                <TextView
+                    style="@style/ListTitle"
+                    android:text="@string/stats_by_reason" />
+
+                <LinearLayout
+                    android:id="@+id/statsReasons"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/statsCountriesTitle"
+                    style="@style/ListTitle"
+                    android:text="@string/stats_top_countries" />
+
+                <LinearLayout
+                    android:id="@+id/statsCountries"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/statsNumbersTitle"
+                    style="@style/ListTitle"
+                    android:text="@string/stats_top_numbers" />
+
+                <LinearLayout
+                    android:id="@+id/statsNumbers"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/statsSince"
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
         <!-- Блокирани обаждания -->
         <LinearLayout style="@style/Card">
 

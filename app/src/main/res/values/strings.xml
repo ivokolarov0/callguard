@@ -50,13 +50,30 @@
     <string name="check_allow">Will ring</string>
     <string name="check_block">Will be blocked</string>
 
+    <string name="stats_title">Statistics</string>
+    <string name="stats_reset">Reset</string>
+    <string name="stats_empty">Statistics appear here once a call is blocked.</string>
+    <string name="stats_range_7">7 days</string>
+    <string name="stats_range_30">30 days</string>
+    <plurals name="stats_last_days">
+        <item quantity="one">%1$d blocked in the last %2$d days</item>
+        <item quantity="other">%1$d blocked in the last %2$d days</item>
+    </plurals>
+    <string name="stats_by_reason">By reason</string>
+    <string name="stats_top_countries">Top countries</string>
+    <string name="stats_top_numbers">Top numbers</string>
+    <string name="stats_unknown_country">Unknown country</string>
+    <string name="stats_since">Counting since %s</string>
+    <string name="stats_reset_title">Reset statistics?</string>
+    <string name="stats_reset_text">The numbers here start again from zero. The blocked calls list and the counter stay.</string>
+
     <string name="log_title">Blocked calls</string>
     <string name="log_clear">Clear</string>
     <string name="log_empty">No calls blocked yet</string>
     <string name="log_tap_hint">Tap a number to always allow it.</string>
     <string name="log_more">Showing the latest %1$d of %2$d.</string>
     <string name="log_clear_title">Clear blocked calls?</string>
-    <string name="log_clear_text">The list will be deleted. The blocked calls counter stays.</string>
+    <string name="log_clear_text">The list will be deleted. The blocked calls counter and the statistics stay.</string>
     <string name="hidden_number">Hidden number</string>
     <string name="log_allow_title">Always allow %s?</string>
     <string name="log_allow_text">Calls from this number will always ring.</string>

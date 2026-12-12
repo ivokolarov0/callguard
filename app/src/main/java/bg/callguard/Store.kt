@@ -3,10 +3,17 @@ package bg.callguard
 import android.content.Context
 import android.content.SharedPreferences
 import android.telephony.TelephonyManager
+import android.util.Log
 import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 
-/** Настройки в SharedPreferences и лог на последните [MAX] блокирани обаждания във файл. */
+/**
+ * Настройки в SharedPreferences, лог на последните [MAX] блокирани обаждания във файл и
+ * статистика ([Stats]) в отделен файл, която не се трие заедно с лога.
+ */
 class Store(context: Context) {
 
     data class Entry(val time: Long, val number: String, val reason: String)
@@ -14,6 +21,7 @@ class Store(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("callguard", Context.MODE_PRIVATE)
     private val logFile = File(app.filesDir, "blocked.log")
+    private val statsFile = File(app.filesDir, "stats.txt")
 
     var settings: Settings
         get() = Settings(
@@ -82,12 +90,67 @@ class Store(context: Context) {
     fun addBlocked(number: String, reason: String) = synchronized(LOCK) {
         val before = read()
         val total = totalOr(before.size) + 1
-        val entries = (before + Entry(System.currentTimeMillis(), number, reason)).takeLast(MAX)
-        val tmp = File(logFile.path + ".tmp")
-        tmp.writeText(entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
-        tmp.renameTo(logFile)
+        // Статистиката се зарежда преди записа в лога: ако файлът ѝ още липсва, тя се попълва от
+        // лога, без новото обаждане, което се добавя веднага след това. Грешка в нея не бива да
+        // спре лога, общия брояч и опресняването на екрана.
+        val stats = statsStep { readStats(before) }
+        val entry = Entry(System.currentTimeMillis(), number, reason)
+        val entries = (before + entry).takeLast(MAX)
+        writeAtomic(logFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
+        if (stats != null) statsStep { writeStats(stats.withEntry(entry, home())) }
         prefs.edit().putLong(K_TOTAL, total).apply()
         touchLog()
+    }
+
+    private fun <T> statsStep(block: () -> T): T? = try {
+        block()
+    } catch (e: Exception) {
+        Log.w(TAG, "could not update the statistics", e)
+        null
+    }
+
+    /** Броячите за екрана "Статистика". Не се нулират от [clear], а само от [resetStats]. */
+    fun stats(): Stats = synchronized(LOCK) { readStats(null) }
+
+    /** Нулира статистиката. Логът и общият брояч остават. */
+    fun resetStats() = synchronized(LOCK) {
+        writeStats(Stats(System.currentTimeMillis()))
+        touchLog()
+    }
+
+    /**
+     * Първия път (след обновяване от версия без статистика) броячите се попълват от записите в лога,
+     * за да не започва екранът празен. После файлът винаги съществува, дори след [resetStats].
+     * Повреден файл не се презаписва направо: остава копие в stats.txt.bad.
+     */
+    private fun readStats(log: List<Entry>?): Stats {
+        if (statsFile.exists()) {
+            Stats.parse(statsFile.readText())?.let { return it }
+            Log.w(TAG, "unreadable statistics file, keeping a copy and rebuilding from the log")
+            statsFile.copyTo(File(statsFile.path + ".bad"), overwrite = true)
+        }
+        val entries = log ?: read()
+        val home = home()
+        val seeded = entries.fold(Stats(entries.firstOrNull()?.time ?: System.currentTimeMillis())) { s, e -> s.withEntry(e, home) }
+        writeStats(seeded)
+        return seeded
+    }
+
+    private fun Stats.withEntry(e: Entry, home: Country): Stats {
+        val (number, country) = if (isHidden(e.number)) "" to Stats.HIDDEN else Stats.keys(e.number, home)
+        val reason = Reason.of(e.reason)?.name ?: e.reason
+        return add(e.time, day(e.time), number, reason, country)
+    }
+
+    private fun writeStats(stats: Stats) = writeAtomic(statsFile, stats.serialize())
+
+    /** Записва във временен файл и го преименува. Ако преименуването не успее, опитва пак след изтриване. */
+    private fun writeAtomic(file: File, text: String) {
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(text)
+        if (tmp.renameTo(file)) return
+        file.delete()
+        if (!tmp.renameTo(file)) throw IOException("could not rename $tmp to $file")
     }
 
     /** Колко обаждания са блокирани общо. Не се ограничава до [MAX] и не се нулира от [clear]. */
@@ -112,9 +175,11 @@ class Store(context: Context) {
     /** Най-новите първи. */
     fun blocked(): List<Entry> = synchronized(LOCK) { read().asReversed() }
 
-    /** Изтрива списъка, но пази общия брояч (записва го, ако още го няма). */
+    /** Изтрива списъка, но пази общия брояч и статистиката (записва ги, ако още ги няма). */
     fun clear() = synchronized(LOCK) {
-        prefs.edit().putLong(K_TOTAL, totalOr(read().size)).apply()
+        val log = read()
+        prefs.edit().putLong(K_TOTAL, totalOr(log.size)).apply()
+        statsStep { readStats(log) }
         logFile.delete()
         touchLog()
     }
@@ -132,6 +197,15 @@ class Store(context: Context) {
 
     companion object {
         const val MAX = 200
+
+        /** До версия 1.1 скритият номер се пазеше като текста "скрит номер". */
+        fun isHidden(number: String): Boolean = number.isBlank() || number == LEGACY_HIDDEN
+
+        /** Денят от 1970-01-01 по местно време. */
+        fun day(time: Long): Long = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
+        private const val LEGACY_HIDDEN = "скрит номер"
+        private const val TAG = "CallGuard"
         private val LOCK = Any()
         private const val K_ENABLED = "enabled"
         private const val K_CONTACTS = "allow_contacts"

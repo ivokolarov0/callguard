@@ -5,8 +5,10 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -32,11 +34,13 @@ import android.widget.TextView
 import android.widget.Toast
 import java.text.Collator
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-/** Един екран: състояние, настройки, списъци, проверка на номер, лог на блокираните. */
+/** Един екран: състояние, настройки, списъци, проверка на номер, статистика, лог на блокираните. */
 class MainActivity : Activity() {
 
     private lateinit var store: Store
@@ -63,7 +67,25 @@ class MainActivity : Activity() {
     private lateinit var logHint: TextView
     private lateinit var logBox: LinearLayout
     private lateinit var logMore: TextView
+    private lateinit var resetStats: View
+    private lateinit var statsEmpty: TextView
+    private lateinit var statsContent: View
+    private lateinit var range7: TextView
+    private lateinit var range30: TextView
+    private lateinit var statsSummary: TextView
+    private lateinit var statsChart: BarChartView
+    private lateinit var statsReasons: LinearLayout
+    private lateinit var statsCountriesTitle: View
+    private lateinit var statsCountries: LinearLayout
+    private lateinit var statsNumbersTitle: View
+    private lateinit var statsNumbers: LinearLayout
+    private lateinit var statsSince: TextView
+    private var stats: Stats? = null
+    private var statsDays = 7
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private val dateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = showStats()
+    }
     private val io = Executors.newSingleThreadExecutor()
     private var roleRequestedAt = 0L
     private var contactsAskedAt = 0L
@@ -101,6 +123,20 @@ class MainActivity : Activity() {
         logHint = findViewById(R.id.logHint)
         logBox = findViewById(R.id.logBox)
         logMore = findViewById(R.id.logMore)
+        resetStats = findViewById(R.id.resetStats)
+        statsEmpty = findViewById(R.id.statsEmpty)
+        statsContent = findViewById(R.id.statsContent)
+        range7 = findViewById(R.id.range7)
+        range30 = findViewById(R.id.range30)
+        statsSummary = findViewById(R.id.statsSummary)
+        statsChart = findViewById(R.id.statsChart)
+        statsReasons = findViewById(R.id.statsReasons)
+        statsCountriesTitle = findViewById(R.id.statsCountriesTitle)
+        statsCountries = findViewById(R.id.statsCountries)
+        statsNumbersTitle = findViewById(R.id.statsNumbersTitle)
+        statsNumbers = findViewById(R.id.statsNumbers)
+        statsSince = findViewById(R.id.statsSince)
+        statsDays = savedInstanceState?.getInt(STATE_STATS_DAYS, 7) ?: 7
 
         // Стойностите се задават преди слушателите, за да не се запишат обратно при старт.
         val s = store.settings
@@ -125,6 +161,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
+        resetStats.setOnClickListener { confirmResetStats() }
+        range7.setOnClickListener { setStatsRange(7) }
+        range30.setOnClickListener { setStatsRange(30) }
 
         findViewById<TextView>(R.id.languageButton).apply {
             val lang = Lang.current(this@MainActivity)
@@ -147,12 +186,24 @@ class MainActivity : Activity() {
         refreshLists()
         refreshLog()
         logListener = store.onLogChanged { refreshLog() }
+        // В полунощ (или при смяна на часа) графиката трябва да се премести с един ден.
+        registerReceiver(dateReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_STATS_DAYS, statsDays)
     }
 
     override fun onPause() {
         super.onPause()
         logListener?.let { store.removeListener(it) }
         logListener = null
+        unregisterReceiver(dateReceiver)
     }
 
     override fun onDestroy() {
@@ -438,13 +489,99 @@ class MainActivity : Activity() {
 
     // --- Блокирани обаждания ---------------------------------------------------------------
 
-    /** Файлът се чете във фонова нишка; на екрана се показват само последните [LOG_ROWS] записа. */
+    /** Файловете се четат във фонова нишка; на екрана се показват само последните [LOG_ROWS] записа. */
     private fun refreshLog() {
         io.execute {
             val entries = store.blocked()
             val total = store.totalBlocked()
-            runOnUiThread { if (!isDestroyed) showLog(entries, total) }
+            val stats = store.stats()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                showLog(entries, total)
+                this.stats = stats
+                showStats()
+            }
         }
+    }
+
+    // --- Статистика ------------------------------------------------------------------------
+
+    private fun setStatsRange(days: Int) {
+        statsDays = days
+        showStats()
+    }
+
+    private fun showStats() {
+        val stats = stats ?: return
+        val locale = appLocale()
+        val home = home()
+        statsEmpty.visibility = if (stats.isEmpty()) View.VISIBLE else View.GONE
+        statsContent.visibility = if (stats.isEmpty()) View.GONE else View.VISIBLE
+        resetStats.visibility = if (stats.isEmpty()) View.GONE else View.VISIBLE
+        val sinceFormat = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMyyyy"), locale)
+        statsSince.text = getString(R.string.stats_since, sinceFormat.format(Date(stats.since)))
+        statsSince.visibility = statsContent.visibility
+        if (stats.isEmpty()) return
+
+        for ((chip, days) in listOf(range7 to 7, range30 to 30)) {
+            val selected = days == statsDays
+            chip.setBackgroundResource(if (selected) R.drawable.bg_chip_selected else R.drawable.bg_chip)
+            chip.setTextColor(getColor(if (selected) R.color.on_primary_container else R.color.on_surface_variant))
+            chip.isSelected = selected
+        }
+
+        val today = Store.day(System.currentTimeMillis())
+        val values = stats.lastDays(today, statsDays)
+        val sum = values.sum()
+        statsSummary.text = resources.getQuantityString(R.plurals.stats_last_days, sum, sum, statsDays)
+        // 7 дни: денят от седмицата под всеки стълб. 30 дни: датата под всеки седми, като последният е днес.
+        val labelFormat = DateTimeFormatter.ofPattern(
+            DateFormat.getBestDateTimePattern(locale, if (statsDays <= 7) "EEE" else "dMMM"), locale,
+        )
+        val labels = values.indices.map { i ->
+            val daysAgo = values.size - 1 - i
+            if (statsDays <= 7 || daysAgo % 7 == 0) LocalDate.ofEpochDay(today - daysAgo).format(labelFormat) else null
+        }
+        statsChart.setData(values, labels, showValues = statsDays <= 7)
+        statsChart.contentDescription = statsSummary.text
+
+        fillStats(statsReasons, stats.topReasons()) { code ->
+            Reason.of(code)?.let { reasonText(it, home) } ?: code
+        }
+        val countries = stats.topCountries(TOP_ROWS)
+        statsCountriesTitle.visibility = if (countries.isEmpty()) View.GONE else View.VISIBLE
+        fillStats(statsCountries, countries) { iso ->
+            Countries.byIso(iso)?.let { "${Countries.flag(it.iso)} ${countryName(it)}" }
+                ?: getString(R.string.stats_unknown_country)
+        }
+        val numbers = stats.topNumbers(TOP_ROWS)
+        statsNumbersTitle.visibility = if (numbers.isEmpty()) View.GONE else View.VISIBLE
+        fillStats(statsNumbers, numbers, onClick = { confirmAllow(it) }) { it }
+    }
+
+    private fun fillStats(
+        box: LinearLayout,
+        rows: List<Pair<String, Int>>,
+        onClick: ((String) -> Unit)? = null,
+        label: (String) -> String,
+    ) {
+        box.removeAllViews()
+        for ((key, count) in rows) {
+            val row = layoutInflater.inflate(R.layout.item_stat, box, false)
+            row.findViewById<TextView>(R.id.label).text = label(key)
+            row.findViewById<TextView>(R.id.count).text = count.toString()
+            if (onClick != null) row.setOnClickListener { onClick(key) } else row.background = null
+            box.addView(row)
+        }
+    }
+
+    private fun confirmResetStats() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.stats_reset_title)
+            .setMessage(R.string.stats_reset_text)
+            .setPositiveButton(R.string.stats_reset) { _, _ -> io.execute { store.resetStats() } }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun showLog(entries: List<Store.Entry>, total: Long) {
@@ -465,8 +602,7 @@ class MainActivity : Activity() {
         logBox.removeAllViews()
         for (e in entries.take(LOG_ROWS)) {
             val row = layoutInflater.inflate(R.layout.item_blocked, logBox, false)
-            // До версия 1.1 скритият номер се пазеше като текста "скрит номер".
-            val hidden = e.number.isBlank() || e.number == LEGACY_HIDDEN
+            val hidden = Store.isHidden(e.number)
             val time = format.format(Date(e.time))
             row.findViewById<TextView>(R.id.number).text = if (hidden) getString(R.string.hidden_number) else e.number
             // При скрит номер причината е същата като заглавието, затова показваме само часа.
@@ -481,7 +617,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.log_clear_title)
             .setMessage(R.string.log_clear_text)
-            .setPositiveButton(R.string.log_clear) { _, _ -> store.clear() }
+            .setPositiveButton(R.string.log_clear) { _, _ -> io.execute { store.clear() } }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
@@ -515,11 +651,8 @@ class MainActivity : Activity() {
         Reason.ERROR -> R.string.reason_error
     }
 
-    /** Записите до версия 1.1 пазят причината като български текст: превеждаме я към кода ѝ. */
-    private fun logReasonText(code: String, home: Country): String {
-        val reason = Reason.entries.firstOrNull { it.name == code } ?: LEGACY_REASONS[code]
-        return reason?.let { reasonText(it, home) } ?: code
-    }
+    private fun logReasonText(code: String, home: Country): String =
+        Reason.of(code)?.let { reasonText(it, home) } ?: code
 
     // --- Език, запис, помощни --------------------------------------------------------------
 
@@ -584,18 +717,7 @@ class MainActivity : Activity() {
         const val LOG_ROWS = 50
         const val ROLE_DIALOG_SKIPPED_MS = 500L
         const val PERMISSION_DIALOG_SKIPPED_MS = 500L
-        const val LEGACY_HIDDEN = "скрит номер"
-        val LEGACY_REASONS = mapOf(
-            "филтърът е изключен" to Reason.FILTER_OFF,
-            "български номер" to Reason.HOME,
-            "местен номер" to Reason.LOCAL,
-            "скрит номер, разрешен" to Reason.HIDDEN_ALLOWED,
-            "скрит номер" to Reason.HIDDEN,
-            "в белия списък" to Reason.WHITELIST,
-            "в черния списък" to Reason.BLACKLIST,
-            "чужд номер от контактите" to Reason.FOREIGN_CONTACT,
-            "чужд номер" to Reason.FOREIGN,
-            "грешка при проверката" to Reason.ERROR,
-        )
+        const val TOP_ROWS = 5
+        const val STATE_STATS_DAYS = "stats_days"
     }
 }
