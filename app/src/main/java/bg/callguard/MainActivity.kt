@@ -57,8 +57,10 @@ class MainActivity : Activity() {
     private lateinit var swContacts: Switch
     private lateinit var swHidden: Switch
     private lateinit var contactsHint: TextView
-    private lateinit var notifyValue: TextView
+    private lateinit var swShowCountry: Switch
     private lateinit var notifyHint: TextView
+    private lateinit var notifyValue: TextView
+    private lateinit var blockedNotifyHint: TextView
     private lateinit var listInput: EditText
     private lateinit var allowedTitle: TextView
     private lateinit var allowedBox: LinearLayout
@@ -76,6 +78,7 @@ class MainActivity : Activity() {
     private var roleRequestedAt = 0L
     private var contactsAskedAt = 0L
     private var notifyAskedAt = 0L
+    private var blockedNotifyAskedAt = 0L
     private var scrollToLogPending = false
 
     override fun attachBaseContext(newBase: Context) {
@@ -100,8 +103,10 @@ class MainActivity : Activity() {
         swContacts = findViewById(R.id.swContacts)
         swHidden = findViewById(R.id.swHidden)
         contactsHint = findViewById(R.id.contactsHint)
-        notifyValue = findViewById(R.id.notifyValue)
+        swShowCountry = findViewById(R.id.swShowCountry)
         notifyHint = findViewById(R.id.notifyHint)
+        notifyValue = findViewById(R.id.notifyValue)
+        blockedNotifyHint = findViewById(R.id.blockedNotifyHint)
         listInput = findViewById(R.id.listInput)
         allowedTitle = findViewById(R.id.allowedTitle)
         allowedBox = findViewById(R.id.allowedBox)
@@ -119,19 +124,26 @@ class MainActivity : Activity() {
         swEnabled.isChecked = s.enabled
         swContacts.isChecked = s.allowContacts
         swHidden.isChecked = s.allowHidden
+        swShowCountry.isChecked = s.showCountry
         swEnabled.setOnCheckedChangeListener { _, _ -> saveSettings() }
         swContacts.setOnCheckedChangeListener { _, checked ->
             saveSettings()
             if (checked) askContacts()
         }
         swHidden.setOnCheckedChangeListener { _, _ -> saveSettings() }
+        swShowCountry.setOnCheckedChangeListener { _, checked ->
+            saveSettings()
+            if (checked) askNotifications()
+        }
         findViewById<View>(R.id.rowCountry).setOnClickListener { chooseHomeCountry() }
         findViewById<View>(R.id.rowEnabled).setOnClickListener { swEnabled.toggle() }
         findViewById<View>(R.id.rowContacts).setOnClickListener { swContacts.toggle() }
         findViewById<View>(R.id.rowHidden).setOnClickListener { swHidden.toggle() }
+        findViewById<View>(R.id.rowShowCountry).setOnClickListener { swShowCountry.toggle() }
         contactsHint.setOnClickListener { askContacts() }
+        notifyHint.setOnClickListener { askNotifications() }
         findViewById<View>(R.id.rowNotify).setOnClickListener { chooseNotifyMode() }
-        notifyHint.setOnClickListener { askNotifications(fromHint = true) }
+        blockedNotifyHint.setOnClickListener { askBlockedNotifications(fromHint = true) }
 
         enableButton.setOnClickListener { requestRole() }
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
@@ -165,6 +177,7 @@ class MainActivity : Activity() {
         refreshStatus()
         refreshCountry()
         refreshContactsHint()
+        refreshNotifyHint()
         refreshNotify()
         refreshLists()
         refreshLog()
@@ -205,9 +218,16 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshContactsHint()
+        refreshNotifyHint()
         refreshNotify()
+        // Прекъсната заявка (напр. при пресъздаване на екрана) не е отказ: нищо не променяме.
+        if (grantResults.isEmpty()) return
         if (requestCode == REQ_NOTIFY) {
-            onNotifyPermissionResult()
+            onNotificationsResult(permissions)
+            return
+        }
+        if (requestCode == REQ_BLOCKED_NOTIFY) {
+            onBlockedNotifyResult()
             return
         }
         if (requestCode != REQ_CONTACTS || Contacts.canRead(this)) return
@@ -264,9 +284,11 @@ class MainActivity : Activity() {
             enabled = swEnabled.isChecked,
             allowContacts = swContacts.isChecked,
             allowHidden = swHidden.isChecked,
+            showCountry = swShowCountry.isChecked,
         )
         refreshStatus()
         refreshContactsHint()
+        refreshNotifyHint()
     }
 
     private fun home(): Country = store.settings.home
@@ -291,7 +313,7 @@ class MainActivity : Activity() {
 
     private fun appLocale(): Locale = resources.configuration.locales[0]
 
-    private fun countryName(c: Country, locale: Locale = appLocale()): String = Texts.countryName(this, c, locale)
+    private fun countryName(c: Country, locale: Locale = appLocale()): String = Countries.name(c, locale)
 
     /** "🇧🇬 България · +359" */
     private fun countryLabel(c: Country): String = "${Countries.flag(c.iso)} ${countryName(c)} · +${c.code}"
@@ -367,7 +389,54 @@ class MainActivity : Activity() {
     }
 
     private fun refreshContactsHint() {
-        contactsHint.visibility = if (swContacts.isChecked && !Contacts.canRead(this)) View.VISIBLE else View.GONE
+        // Контактите трябват и на "Пускай чужди контакти", и на известието, за да не се показва за контакт.
+        val needed = swContacts.isChecked || swShowCountry.isChecked
+        contactsHint.visibility = if (needed && !Contacts.canRead(this)) View.VISIBLE else View.GONE
+        contactsHint.setText(if (swContacts.isChecked) R.string.contacts_denied else R.string.contacts_denied_notice)
+    }
+
+    /**
+     * Пита за известията (Android 13+), само когато потребителят включи "Показвай държавата". Пита и
+     * за контактите: без тях контактите не могат да се различат и също получават известие. Те не са
+     * задължителни: при отказ остава бележката под настройките.
+     */
+    private fun askNotifications() {
+        val wanted = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (!Contacts.canRead(this@MainActivity)) add(Manifest.permission.READ_CONTACTS)
+        }
+        if (wanted.isNotEmpty()) {
+            notifyAskedAt = SystemClock.elapsedRealtime()
+            requestPermissions(wanted.toTypedArray(), REQ_NOTIFY)
+        } else if (!CallerNotifier.canPost(this)) {
+            // Разрешението го има, но известията са спрени от настройките: там се пускат на ръка.
+            openNotificationSettings()
+        }
+    }
+
+    /** Същото като при контактите: отказ в диалога изключва превключвателя, пропуснат диалог отваря настройките. */
+    private fun onNotificationsResult(permissions: Array<out String>) {
+        if (CallerNotifier.canPost(this)) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Manifest.permission.POST_NOTIFICATIONS !in permissions) {
+            // Питахме само за контактите, а известията са спрени от настройките.
+            openNotificationSettings()
+            return
+        }
+        val dialogSkipped = SystemClock.elapsedRealtime() - notifyAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        if (dialogSkipped) openNotificationSettings() else swShowCountry.isChecked = false
+    }
+
+    private fun openNotificationSettings() {
+        toast(getString(R.string.notify_manual))
+        tryStart(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName)) ||
+            tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun refreshNotifyHint() {
+        notifyHint.visibility = if (swShowCountry.isChecked && !CallerNotifier.canPost(this)) View.VISIBLE else View.GONE
     }
 
     // --- Известия --------------------------------------------------------------------------
@@ -383,9 +452,9 @@ class MainActivity : Activity() {
                 setNotifyMode(mode)
                 when (mode) {
                     NotifyMode.OFF -> Unit
-                    NotifyMode.EVERY_CALL -> askNotifications()
+                    NotifyMode.EVERY_CALL -> askBlockedNotifications()
                     // Първо часът, после разрешението, за да не се появят два диалога един върху друг.
-                    NotifyMode.DAILY -> pickSummaryTime { askNotifications() }
+                    NotifyMode.DAILY -> pickSummaryTime { askBlockedNotifications() }
                 }
             }
             .setNegativeButton(R.string.cancel, null)
@@ -422,35 +491,29 @@ class MainActivity : Activity() {
      * На Android 13+ иска разрешение за известия, само когато потребителят ги включи. Ако разрешението
      * е дадено, но известията са спрени от настройките (или на Android 10–12), отваря настройките им.
      */
-    private fun askNotifications(fromHint: Boolean = false) {
+    private fun askBlockedNotifications(fromHint: Boolean = false) {
         if (Notifier.canPost(this)) return
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         if (needsPermission) {
-            notifyAskedAt = SystemClock.elapsedRealtime()
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+            blockedNotifyAskedAt = SystemClock.elapsedRealtime()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_BLOCKED_NOTIFY)
         } else if (fromHint) {
             openNotificationSettings()
         }
     }
 
-    private fun onNotifyPermissionResult() {
+    private fun onBlockedNotifyResult() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Notifier.canPost(this)) return
         // Като при контактите: след два отказа системата не показва диалога, тогава отваряме настройките.
         // Ако потребителят е отказал сам, изключваме известията.
-        val dialogSkipped = SystemClock.elapsedRealtime() - notifyAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
+        val dialogSkipped = SystemClock.elapsedRealtime() - blockedNotifyAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
             !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
         if (dialogSkipped) {
             openNotificationSettings()
         } else if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             setNotifyMode(NotifyMode.OFF)
         }
-    }
-
-    private fun openNotificationSettings() {
-        toast(getString(R.string.notifications_manual))
-        val opened = tryStart(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName))
-        if (!opened) tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     private fun refreshNotify() {
@@ -460,7 +523,7 @@ class MainActivity : Activity() {
             NotifyMode.EVERY_CALL -> getString(R.string.notify_every_desc)
             NotifyMode.DAILY -> getString(R.string.notify_daily_desc, formatTime(store.summaryMinutes))
         }
-        notifyHint.visibility = if (mode != NotifyMode.OFF && !Notifier.canPost(this)) View.VISIBLE else View.GONE
+        blockedNotifyHint.visibility = if (mode != NotifyMode.OFF && !Notifier.canPost(this)) View.VISIBLE else View.GONE
     }
 
     private fun formatTime(minutes: Int): String {
@@ -726,7 +789,10 @@ class MainActivity : Activity() {
         const val EXTRA_SHOW_LOG = "show_log"
         private const val REQ_ROLE = 1
         private const val REQ_CONTACTS = 2
+        /** Известия за "Показвай държавата на обаждащия се". */
         private const val REQ_NOTIFY = 3
+        /** Известия за блокираните обаждания. */
+        private const val REQ_BLOCKED_NOTIFY = 4
         private const val LOG_ROWS = 50
         private const val ROLE_DIALOG_SKIPPED_MS = 500L
         private const val PERMISSION_DIALOG_SKIPPED_MS = 500L

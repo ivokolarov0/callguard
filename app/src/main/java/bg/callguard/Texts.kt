@@ -8,8 +8,7 @@ object Texts {
 
     fun locale(context: Context): Locale = context.resources.configuration.locales[0]
 
-    fun countryName(context: Context, c: Country, locale: Locale = locale(context)): String =
-        Locale.Builder().setRegion(c.iso).build().getDisplayCountry(locale).ifEmpty { c.iso }
+    fun countryName(context: Context, c: Country, locale: Locale = locale(context)): String = Countries.name(c, locale)
 
     fun reason(context: Context, r: Reason, home: Country): String =
         if (r == Reason.HOME) {

@@ -24,12 +24,14 @@ class Store(context: Context) {
             allowContacts = prefs.getBoolean(K_CONTACTS, Contacts.canRead(app)),
             allowHidden = prefs.getBoolean(K_HIDDEN, true),
             home = home(),
+            showCountry = prefs.getBoolean(K_SHOW_COUNTRY, false),
         )
         set(value) {
             prefs.edit()
                 .putBoolean(K_ENABLED, value.enabled)
                 .putBoolean(K_CONTACTS, value.allowContacts)
                 .putBoolean(K_HIDDEN, value.allowHidden)
+                .putBoolean(K_SHOW_COUNTRY, value.showCountry)
                 .putString(K_COUNTRY, value.home.iso)
                 .apply()
         }
@@ -188,6 +190,7 @@ class Store(context: Context) {
         private const val K_CONTACTS = "allow_contacts"
         private const val K_HIDDEN = "allow_hidden"
         private const val K_COUNTRY = "country"
+        private const val K_SHOW_COUNTRY = "show_country"
         private const val K_LOG_VERSION = "log_version"
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"

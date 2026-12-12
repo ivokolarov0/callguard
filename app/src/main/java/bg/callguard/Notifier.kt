@@ -29,9 +29,10 @@ object Notifier {
     private const val TAG = "CallGuard"
     private const val CH_CALLS = "blocked_calls"
     private const val CH_SUMMARY = "daily_summary"
-    private const val ID_SUMMARY = 1
+    // id 1 е на CallerNotifier, който го маха при всяко входящо обаждане: тези id трябва да са различни.
+    private const val ID_SUMMARY = 10
     /** Известията за обаждания имат едно id и се различават по tag (номера), за да няма сблъсъци. */
-    private const val ID_CALL = 2
+    private const val ID_CALL = 11
     private const val ACTION_ALLOW = "bg.callguard.ALLOW"
     private const val ACTION_SUMMARY = "bg.callguard.SUMMARY"
     private const val EXTRA_PATTERN = "pattern"

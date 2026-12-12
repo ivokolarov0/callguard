@@ -1,5 +1,7 @@
 package bg.callguard
 
+import java.util.Locale
+
 /**
  * Държава и как се набират номерата в нея.
  *
@@ -104,6 +106,10 @@ object Countries {
         val best = matches.filter { it.code.length == longest }
         return best.firstOrNull { it == preferred } ?: best.first()
     }
+
+    /** Името на държавата на [locale] от системата; ISO кодът, ако системата не го знае. */
+    fun name(c: Country, locale: Locale): String =
+        Locale.Builder().setRegion(c.iso).build().getDisplayCountry(locale).ifEmpty { c.iso }
 
     /** Знаме от ISO кода (regional indicator символи). */
     fun flag(iso: String): String = iso.uppercase().map { Character.toChars(0x1F1E6 + (it - 'A')).concatToString() }

@@ -21,6 +21,16 @@
     <string name="setting_hidden">Пускай скрити номера</string>
     <string name="setting_hidden_desc">Private и Unknown. Изключи, за да ги блокираш</string>
     <string name="contacts_denied">CallGuard няма достъп до контактите, затова и чуждите контакти се блокират. Натисни, за да разрешиш.</string>
+    <string name="contacts_denied_notice">CallGuard няма достъп до контактите и не може да ги различи, затова показва държавата и за тях. Натисни, за да разрешиш.</string>
+    <string name="setting_show_country">Показвай държавата на обаждащия се</string>
+    <string name="setting_show_country_desc">Известие, докато звъни непознат чужд номер. Нищо не се търси онлайн</string>
+    <string name="notify_denied">Известията за CallGuard са изключени, затова държавата не може да се покаже. Натисни, за да ги разрешиш.</string>
+    <string name="notify_manual">Разреши известията за CallGuard</string>
+    <string name="notice_channel">Кой звъни</string>
+    <string name="notice_channel_desc">Държавата на чужд номер, докато звъни</string>
+    <string name="notice_title">Обаждане от %s</string>
+    <string name="notice_allowed">В списъка с разрешени</string>
+    <string name="notice_not_listed">Не е в списъка с разрешени</string>
     <string name="setting_notify">Известявай ме за блокираните</string>
     <string name="notify_off">Изключено. Обажданията се блокират тихо</string>
     <string name="notify_every">При всяко обаждане</string>
@@ -30,7 +40,6 @@
     <string name="notify_off_choice">Изключено</string>
     <string name="notify_time_title">Час на обобщението</string>
     <string name="notifications_denied">Известията за CallGuard са спрени и няма да ги виждаш. Натисни, за да ги включиш.</string>
-    <string name="notifications_manual">Включи известията за CallGuard</string>
 
     <string name="lists_title">Твоите списъци</string>
     <string name="lists_desc">Разрешените номера винаги звънят, а блокираните никога, от която и държава да са. Сложи * накрая за префикс, напр. +44* или 0700*.</string>

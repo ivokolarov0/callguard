@@ -96,15 +96,29 @@ Under Settings › Notify me about blocked calls you can choose:
   Android may deliver it up to 15 minutes late, or later if the phone has been idle for a long time.
   If the phone was off at that time, the summary comes as soon as the phone is on again.
 
+### Who's calling
+
+Turn on "Show the caller's country" to get a notification such as "Incoming call from 🇦🇹 Austria"
+while a foreign number rings. The notification also says whether the number is on your allowed
+list. The country comes from the built-in table, and nothing is looked up online. Contacts and
+numbers from your own country don't get one, because the phone already shows enough for those.
+Telling contacts apart needs access to your contacts, which the app asks for when you turn the
+setting on. Without it, contacts get the notification too.
+
+The notification is silent. It clears itself after 45 seconds, or when the next call comes in,
+because CallGuard can't see when a call ends. It's off by default.
+
 ## Requirements
 
 - Android 10+ (minSdk 29)
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
-- Permissions:
-  - `READ_CONTACTS`, for the contacts exception. It's optional: the app asks for it only when you
-    turn on "Allow foreign contacts".
-  - `POST_NOTIFICATIONS` (Android 13+), asked for only when you turn on notifications.
-  - `RECEIVE_BOOT_COMPLETED`, to schedule the daily summary again after the phone restarts.
+- Permissions. The two that need your approval are optional, and the app asks for each only when
+  you turn on a setting that needs it:
+  - `READ_CONTACTS` for "Allow foreign contacts" and "Show the caller's country".
+  - `POST_NOTIFICATIONS` (Android 13+) for "Show the caller's country" and "Notify me about
+    blocked calls".
+  - `RECEIVE_BOOT_COMPLETED` (granted at install) schedules the daily summary again after the
+    phone restarts.
 
 ## Build
 
