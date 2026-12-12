@@ -42,9 +42,11 @@ class CallGuardService : CallScreeningService() {
                 val s = store.settings
                 settings = s
                 home = s.home
-                checked = NumberRules.needsContactCheck(number, s)
+                val lists = store.lists()
+                checked = NumberRules.needsContactCheck(number, s, lists)
                 isContact = checked && Contacts.contains(this, number!!)
-                NumberRules.decide(number, isContact, s, store.lists())
+                // Без достъп до контактите "Само контакти" не блокира: всеки номер би изглеждал непознат.
+                NumberRules.decide(number, isContact, s, lists, contactsReadable = Contacts.canRead(this))
             } catch (e: Exception) {
                 Log.w(TAG, "screening failed, letting the call through", e)
                 Verdict(true, NumberRules.origin(number, home), Reason.ERROR)

@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private lateinit var enabledDesc: TextView
     private lateinit var swEnabled: Switch
     private lateinit var swContacts: Switch
+    private lateinit var swOnlyContacts: Switch
     private lateinit var swHidden: Switch
     private lateinit var contactsHint: TextView
     private lateinit var swShowCountry: Switch
@@ -99,6 +100,8 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var roleRequestedAt = 0L
     private var contactsAskedAt = 0L
+    /** Превключвателят, заради който е поискан достъпът до контактите; null = от бележката. */
+    private var contactsAskedBy: Switch? = null
     private var notifyAskedAt = 0L
     private var blockedNotifyAskedAt = 0L
     private var scrollToLogPending = false
@@ -123,6 +126,7 @@ class MainActivity : Activity() {
         enabledDesc = findViewById(R.id.enabledDesc)
         swEnabled = findViewById(R.id.swEnabled)
         swContacts = findViewById(R.id.swContacts)
+        swOnlyContacts = findViewById(R.id.swOnlyContacts)
         swHidden = findViewById(R.id.swHidden)
         contactsHint = findViewById(R.id.contactsHint)
         swShowCountry = findViewById(R.id.swShowCountry)
@@ -159,12 +163,17 @@ class MainActivity : Activity() {
         val s = store.settings
         swEnabled.isChecked = s.enabled
         swContacts.isChecked = s.allowContacts
+        swOnlyContacts.isChecked = s.onlyContacts
         swHidden.isChecked = s.allowHidden
         swShowCountry.isChecked = s.showCountry
         swEnabled.setOnCheckedChangeListener { _, _ -> saveSettings() }
         swContacts.setOnCheckedChangeListener { _, checked ->
             saveSettings()
-            if (checked) askContacts()
+            if (checked) askContacts(swContacts)
+        }
+        swOnlyContacts.setOnCheckedChangeListener { _, checked ->
+            saveSettings()
+            if (checked) askContacts(swOnlyContacts)
         }
         swHidden.setOnCheckedChangeListener { _, _ -> saveSettings() }
         swShowCountry.setOnCheckedChangeListener { _, checked ->
@@ -174,9 +183,10 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.rowCountry).setOnClickListener { chooseHomeCountry() }
         findViewById<View>(R.id.rowEnabled).setOnClickListener { swEnabled.toggle() }
         findViewById<View>(R.id.rowContacts).setOnClickListener { swContacts.toggle() }
+        findViewById<View>(R.id.rowOnlyContacts).setOnClickListener { swOnlyContacts.toggle() }
         findViewById<View>(R.id.rowHidden).setOnClickListener { swHidden.toggle() }
         findViewById<View>(R.id.rowShowCountry).setOnClickListener { swShowCountry.toggle() }
-        contactsHint.setOnClickListener { askContacts() }
+        contactsHint.setOnClickListener { askContacts(null) }
         notifyHint.setOnClickListener { askNotifications() }
         findViewById<View>(R.id.rowNotify).setOnClickListener { chooseNotifyMode() }
         blockedNotifyHint.setOnClickListener { askBlockedNotifications(fromHint = true) }
@@ -292,7 +302,10 @@ class MainActivity : Activity() {
             toast(getString(R.string.contacts_manual))
             tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         } else {
-            swContacts.isChecked = false
+            // От бележката: изключваме всичко, което без контактите не работи (без известието за държавата).
+            val asker = contactsAskedBy
+            if (asker != null) asker.isChecked = false
+            else listOf(swContacts, swOnlyContacts).forEach { it.isChecked = false }
         }
     }
 
@@ -334,6 +347,7 @@ class MainActivity : Activity() {
         store.settings = store.settings.copy(
             enabled = swEnabled.isChecked,
             allowContacts = swContacts.isChecked,
+            onlyContacts = swOnlyContacts.isChecked,
             allowHidden = swHidden.isChecked,
             showCountry = swShowCountry.isChecked,
         )
@@ -433,17 +447,25 @@ class MainActivity : Activity() {
     }
 
     /** Пита за контактите само когато потребителят включи превключвателя или натисне бележката. */
-    private fun askContacts() {
+    private fun askContacts(by: Switch?) {
         if (Contacts.canRead(this)) return
         contactsAskedAt = SystemClock.elapsedRealtime()
+        contactsAskedBy = by
         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS)
     }
 
     private fun refreshContactsHint() {
-        // Контактите трябват и на "Пускай чужди контакти", и на известието, за да не се показва за контакт.
-        val needed = swContacts.isChecked || swShowCountry.isChecked
+        // Контактите трябват на "Само контакти", на "Пускай чужди контакти" и на известието, за да не
+        // се показва за контакт. Най-важното е "Само контакти": без достъп то не блокира нищо.
+        val needed = swOnlyContacts.isChecked || swContacts.isChecked || swShowCountry.isChecked
         contactsHint.visibility = if (needed && !Contacts.canRead(this)) View.VISIBLE else View.GONE
-        contactsHint.setText(if (swContacts.isChecked) R.string.contacts_denied else R.string.contacts_denied_notice)
+        contactsHint.setText(
+            when {
+                swOnlyContacts.isChecked -> R.string.contacts_denied_only
+                swContacts.isChecked -> R.string.contacts_denied
+                else -> R.string.contacts_denied_notice
+            }
+        )
     }
 
     /**
@@ -699,8 +721,9 @@ class MainActivity : Activity() {
         val number = checkInput.text.toString()
         if (number.isBlank()) return
         val settings = store.settings
-        val isContact = NumberRules.needsContactCheck(number, settings) && Contacts.contains(this, number)
-        val v = NumberRules.decide(number, isContact, settings, store.lists())
+        val lists = store.lists()
+        val isContact = NumberRules.needsContactCheck(number, settings, lists) && Contacts.contains(this, number)
+        val v = NumberRules.decide(number, isContact, settings, lists, contactsReadable = Contacts.canRead(this))
         checkResult.visibility = View.VISIBLE
         checkResult.setBackgroundResource(if (v.allow) R.drawable.bg_pill_allow else R.drawable.bg_pill_block)
         checkResult.setTextColor(getColor(if (v.allow) R.color.on_primary_container else R.color.on_danger_container))

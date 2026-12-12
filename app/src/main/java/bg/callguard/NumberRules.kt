@@ -15,6 +15,11 @@ data class Settings(
     val home: Country = Countries.DEFAULT,
     /** Известие с държавата при пуснато обаждане от чужд непознат номер. */
     val showCountry: Boolean = false,
+    /**
+     * Блокирай всеки номер, който не е в контактите. Не зависи от [enabled], както списъците и
+     * скритите номера. Късите номера (112, 1xx) винаги минават.
+     */
+    val onlyContacts: Boolean = false,
 )
 
 /** Какво да пише в известието за пуснато обаждане: държавата и дали номерът е в белия списък. */
@@ -31,7 +36,7 @@ data class NumberLists(
 
 /** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonText), за да се превежда. */
 enum class Reason {
-    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, ERROR;
+    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, NOT_CONTACT, ERROR;
 
     companion object {
         /** Причината от лога. Записите до версия 1.1 я пазят като български текст, а не като код. */
@@ -121,9 +126,40 @@ object NumberRules {
 
     private fun bestMatch(list: Set<String>, number: String): Int = list.maxOfOrNull { matchScore(it, number) } ?: -1
 
-    /** Контактите трябва да се проверят преди отговора само ако от тях зависи решението. */
-    fun needsContactCheck(raw: String?, settings: Settings): Boolean =
-        settings.enabled && settings.allowContacts && origin(raw, settings.home) == Origin.FOREIGN
+    /** Най-много толкова цифри има къс номер (112, 1xx, 116 000). */
+    private const val SHORT_MAX = 6
+
+    /** Къс номер: без код на държава и до [SHORT_MAX] цифри (112, 150, 1888). */
+    fun isShort(raw: String?, home: Country): Boolean {
+        val n = normalize(raw)
+        return n.isNotEmpty() && international(n, home) == null && n.length <= SHORT_MAX
+    }
+
+    /**
+     * Контактите трябва да се проверят преди отговора само ако от тях зависи решението: при
+     * "Само контакти" за всеки номер, който не е скрит, къс или решен от списъците, а иначе само
+     * за чужди номера.
+     */
+    fun needsContactCheck(raw: String?, settings: Settings, lists: NumberLists = NumberLists()): Boolean {
+        val origin = origin(raw, settings.home)
+        if (origin == Origin.HIDDEN || listVerdict(raw, origin, settings, lists) != null) return false
+        if (settings.onlyContacts && !isShort(raw, settings.home)) return true
+        return settings.enabled && settings.allowContacts && origin == Origin.FOREIGN
+    }
+
+    /**
+     * Решението по белия и черния списък или null, ако номерът не е в тях. Ако съвпада и с двата,
+     * печели по-конкретният запис (точен номер пред префикс, по-дълъг префикс пред по-къс); при
+     * равенство печели белият.
+     */
+    private fun listVerdict(raw: String?, origin: Origin, settings: Settings, lists: NumberLists): Verdict? {
+        val number = canonical(raw, settings.home)
+        val white = bestMatch(lists.white, number)
+        val black = bestMatch(lists.black, number)
+        if (white >= 0 && white >= black) return Verdict(true, origin, Reason.WHITELIST)
+        if (black >= 0) return Verdict(false, origin, Reason.BLACKLIST)
+        return null
+    }
 
     /**
      * Известие "Обаждане от Австрия" за пуснато обаждане от чужд номер, който не е в контактите.
@@ -137,23 +173,28 @@ object NumberRules {
     }
 
     /**
-     * Ред на проверките: скрит номер -> бял/черен списък -> държава -> контакти.
-     * [Settings.enabled] изключва само блокирането на чужди номера: списъците и правилото за скрити
-     * номера работят винаги, за да може приложението да се ползва и само със собствени списъци.
-     * Ако номерът съвпада и с двата списъка, печели по-конкретният запис (точен номер пред префикс,
-     * по-дълъг префикс пред по-къс); при равенство печели белият.
+     * Ред на проверките: скрит номер -> бял/черен списък -> само контакти -> държава -> чужди контакти.
+     * [Settings.enabled] изключва само блокирането на чужди номера: списъците, правилото за скрити
+     * номера и "Само контакти" работят винаги, за да може приложението да се ползва и без филтъра по държава.
+     * [contactsReadable] = false (няма достъп до контактите) спира "Само контакти": по-добре да
+     * звънне непознат, отколкото да се блокира всеки контакт.
      */
-    fun decide(raw: String?, isContact: Boolean, settings: Settings, lists: NumberLists = NumberLists()): Verdict {
+    fun decide(
+        raw: String?,
+        isContact: Boolean,
+        settings: Settings,
+        lists: NumberLists = NumberLists(),
+        contactsReadable: Boolean = true,
+    ): Verdict {
         val origin = origin(raw, settings.home)
         if (origin == Origin.HIDDEN) {
             return if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
             else Verdict(false, origin, Reason.HIDDEN)
         }
-        val number = canonical(raw, settings.home)
-        val white = bestMatch(lists.white, number)
-        val black = bestMatch(lists.black, number)
-        if (white >= 0 && white >= black) return Verdict(true, origin, Reason.WHITELIST)
-        if (black >= 0) return Verdict(false, origin, Reason.BLACKLIST)
+        listVerdict(raw, origin, settings, lists)?.let { return it }
+        if (settings.onlyContacts && contactsReadable && !isContact && !isShort(raw, settings.home)) {
+            return Verdict(false, origin, Reason.NOT_CONTACT)
+        }
         return when (origin) {
             Origin.HOME -> Verdict(true, origin, Reason.HOME)
             Origin.LOCAL -> Verdict(true, origin, Reason.LOCAL)

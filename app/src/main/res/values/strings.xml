@@ -21,9 +21,12 @@
     <string name="setting_enabled_desc">Calls from outside %1$s. Your lists work either way</string>
     <string name="setting_contacts">Allow foreign contacts</string>
     <string name="setting_contacts_desc">Foreign numbers saved in your contacts still ring. Needs access to your contacts</string>
+    <string name="setting_only_contacts">Allow only contacts</string>
+    <string name="setting_only_contacts_desc">Block every number that isn\'t in your contacts, from any country. Your lists and short numbers like 112 still work. Needs access to your contacts</string>
     <string name="setting_hidden">Allow hidden numbers</string>
     <string name="setting_hidden_desc">Private and unknown callers. Turn off to block them</string>
     <string name="contacts_denied">CallGuard can\'t read your contacts, so foreign contacts are blocked too. Tap to allow access.</string>
+    <string name="contacts_denied_only">CallGuard can\'t read your contacts, so \"Allow only contacts\" is paused and numbers you don\'t know still ring. Tap to allow access.</string>
     <string name="contacts_denied_notice">CallGuard can\'t read your contacts, so it can\'t tell them apart and shows the caller\'s country for them too. Tap to allow access.</string>
     <string name="setting_show_country">Show the caller\'s country</string>
     <string name="setting_show_country_desc">A notification while a foreign number you don\'t know rings. Nothing is looked up online</string>
@@ -118,6 +121,7 @@
     <string name="reason_blacklist">On your blocked list</string>
     <string name="reason_foreign_contact">Foreign number in your contacts</string>
     <string name="reason_foreign">Foreign number</string>
+    <string name="reason_not_contact">Not in your contacts</string>
     <string name="reason_error">Check failed, call allowed</string>
 
     <string name="channel_calls">Blocked calls</string>

@@ -33,6 +33,7 @@ class Store(context: Context) {
             allowHidden = prefs.getBoolean(K_HIDDEN, true),
             home = home(),
             showCountry = prefs.getBoolean(K_SHOW_COUNTRY, false),
+            onlyContacts = prefs.getBoolean(K_ONLY_CONTACTS, false),
         )
         set(value) {
             prefs.edit()
@@ -40,6 +41,7 @@ class Store(context: Context) {
                 .putBoolean(K_CONTACTS, value.allowContacts)
                 .putBoolean(K_HIDDEN, value.allowHidden)
                 .putBoolean(K_SHOW_COUNTRY, value.showCountry)
+                .putBoolean(K_ONLY_CONTACTS, value.onlyContacts)
                 .putString(K_COUNTRY, value.home.iso)
                 .apply()
         }
@@ -261,6 +263,7 @@ class Store(context: Context) {
         private const val K_HIDDEN = "allow_hidden"
         private const val K_COUNTRY = "country"
         private const val K_SHOW_COUNTRY = "show_country"
+        private const val K_ONLY_CONTACTS = "only_contacts"
         private const val K_LOG_VERSION = "log_version"
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"

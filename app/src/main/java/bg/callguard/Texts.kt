@@ -34,6 +34,7 @@ object Texts {
         Reason.BLACKLIST -> R.string.reason_blacklist
         Reason.FOREIGN_CONTACT -> R.string.reason_foreign_contact
         Reason.FOREIGN -> R.string.reason_foreign
+        Reason.NOT_CONTACT -> R.string.reason_not_contact
         Reason.ERROR -> R.string.reason_error
     }
 

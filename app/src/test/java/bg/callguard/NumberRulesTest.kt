@@ -182,6 +182,76 @@ class NumberRulesTest {
         assertTrue(NumberRules.needsContactCheck("+442079460000", defaults))
         assertFalse(NumberRules.needsContactCheck("+359888123456", defaults))
         assertFalse(NumberRules.needsContactCheck("+442079460000", Settings(allowContacts = false)))
+        // Номер, решен от списъците, не се търси в контактите.
+        assertFalse(NumberRules.needsContactCheck("+442079460000", defaults, NumberLists(white = setOf("+44*"))))
+    }
+
+    private val onlyContacts = Settings(onlyContacts = true)
+
+    private fun onlyContactsVerdict(number: String?, contact: Boolean = false, s: Settings = onlyContacts,
+                                    lists: NumberLists = NumberLists(), readable: Boolean = true) =
+        NumberRules.decide(number, contact, s, lists, contactsReadable = readable)
+
+    @Test fun onlyContactsIsOffByDefault() {
+        assertFalse(defaults.onlyContacts)
+        assertTrue(allowed("+359888123456"))
+    }
+
+    @Test fun onlyContactsBlocksStrangersFromAnyCountry() {
+        for (n in listOf("+359888123456", "0888123456", "+442079460000")) {
+            val v = onlyContactsVerdict(n)
+            assertFalse(n, v.allow)
+            assertEquals(n, Reason.NOT_CONTACT, v.reason)
+        }
+        assertEquals(Reason.HOME, onlyContactsVerdict("+359888123456", contact = true).reason)
+        assertEquals(Reason.LOCAL, onlyContactsVerdict("0888123456", contact = true).reason)
+    }
+
+    @Test fun onlyContactsLetsTheCountryRuleDecideForContacts() {
+        assertEquals(Reason.FOREIGN_CONTACT, onlyContactsVerdict("+442079460000", contact = true).reason)
+        // Чужд контакт без "Пускай чужди контакти" спира правилото за държавата.
+        val noForeign = onlyContacts.copy(allowContacts = false)
+        assertEquals(Reason.FOREIGN, onlyContactsVerdict("+442079460000", contact = true, s = noForeign).reason)
+        // Без блокиране по държава правилото работи само.
+        val off = onlyContacts.copy(enabled = false)
+        assertEquals(Reason.NOT_CONTACT, onlyContactsVerdict("+442079460000", s = off).reason)
+        assertEquals(Reason.FILTER_OFF, onlyContactsVerdict("+442079460000", contact = true, s = off).reason)
+    }
+
+    @Test fun onlyContactsComesAfterTheListsAndHiddenRule() {
+        assertEquals(Reason.WHITELIST, onlyContactsVerdict("+442079460000", lists = NumberLists(white = setOf("+44*"))).reason)
+        assertEquals(Reason.BLACKLIST,
+            onlyContactsVerdict("+359888123456", contact = true, lists = NumberLists(black = setOf("+359888123456"))).reason)
+        assertEquals(Reason.HIDDEN_ALLOWED, onlyContactsVerdict(null).reason)
+        assertEquals(Reason.HIDDEN, onlyContactsVerdict(null, s = onlyContacts.copy(allowHidden = false)).reason)
+    }
+
+    @Test fun onlyContactsAlwaysAllowsShortNumbers() {
+        assertTrue(NumberRules.isShort("112", bg))
+        assertTrue(NumberRules.isShort("116 000", bg))
+        assertFalse(NumberRules.isShort("0888123456", bg))
+        assertFalse(NumberRules.isShort("+359112", bg))
+        assertFalse(NumberRules.isShort(null, bg))
+        for (n in listOf("112", "150", "1888")) {
+            assertEquals(n, Reason.LOCAL, onlyContactsVerdict(n).reason)
+        }
+        // Черният списък важи и за късите номера.
+        assertFalse(onlyContactsVerdict("150", lists = NumberLists(black = setOf("+359150"))).allow)
+    }
+
+    @Test fun onlyContactsLetsCallsThroughWithoutContactsAccess() {
+        assertEquals(Reason.HOME, onlyContactsVerdict("+359888123456", readable = false).reason)
+        // Правилото за държавата си работи както без "Пускай само контакти".
+        assertEquals(Reason.FOREIGN, onlyContactsVerdict("+442079460000", readable = false).reason)
+    }
+
+    @Test fun onlyContactsNeedsAContactCheckUnlessListsOrShort() {
+        assertTrue(NumberRules.needsContactCheck("+359888123456", onlyContacts))
+        assertTrue(NumberRules.needsContactCheck("0888123456", onlyContacts.copy(enabled = false)))
+        assertTrue(NumberRules.needsContactCheck("+442079460000", onlyContacts.copy(allowContacts = false)))
+        assertFalse(NumberRules.needsContactCheck("112", onlyContacts))
+        assertFalse(NumberRules.needsContactCheck(null, onlyContacts))
+        assertFalse(NumberRules.needsContactCheck("+359888123456", onlyContacts, NumberLists(black = setOf("+359*"))))
     }
 
     @Test fun countryTableIsConsistent() {
