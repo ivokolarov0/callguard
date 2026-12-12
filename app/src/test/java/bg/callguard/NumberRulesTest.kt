@@ -206,6 +206,34 @@ class NumberRulesTest {
         assertNull(Countries.forNumber("0888123456"))
     }
 
+    @Test fun countryNoticeDoesNotDelayTheVerdictWithAContactCheck() {
+        // Заради известието контактите се търсят след отговора, а не преди него.
+        assertFalse(NumberRules.needsContactCheck("+43123456789", Settings(enabled = false, showCountry = true)))
+    }
+
+    private fun notice(number: String, contact: Boolean = false, s: Settings, lists: NumberLists = NumberLists()) =
+        NumberRules.callerNotice(number, contact, NumberRules.decide(number, contact, s, lists), s)
+
+    @Test fun callerNoticeShowsTheCountryOfAnAllowedForeignStranger() {
+        val on = Settings(enabled = false, showCountry = true)
+        assertEquals(CallerNotice(country("AT"), allowedList = false), notice("+43 1 234 5678", s = on))
+        assertEquals(CallerNotice(country("AT"), allowedList = false), notice("0043 1 234 5678", s = on))
+        // Блокиран е и никой не го вижда.
+        assertNull(notice("+43 1 234 5678", s = on.copy(enabled = true)))
+        // В белия списък: пуснат въпреки филтъра, и известието го казва.
+        val white = NumberLists(white = setOf("+43*"))
+        assertEquals(CallerNotice(country("AT"), allowedList = true), notice("+4312345678", s = on.copy(enabled = true), lists = white))
+    }
+
+    @Test fun callerNoticeSkipsContactsHomeNumbersAndWhenOff() {
+        val on = Settings(enabled = false, showCountry = true)
+        assertNull(notice("+4312345678", contact = true, s = on))
+        assertNull(notice("+359888123456", s = on))
+        assertNull(notice("0888123456", s = on))
+        assertNull(notice("+4312345678", s = Settings(enabled = false)))
+        assertNull(NumberRules.callerNotice(null, false, NumberRules.decide(null, false, on), on))
+    }
+
     @Test fun flagIsBuiltFromRegionalIndicators() {
         assertEquals("🇧🇬", Countries.flag("BG"))
     }

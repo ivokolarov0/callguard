@@ -83,12 +83,25 @@ longer prefix beats a shorter one. On a tie, the allowed list wins.
 Rejected calls don't ring, don't show a notification, and are added to a list in the app
 (the last 200).
 
+### Who's calling
+
+Turn on "Show the caller's country" to get a notification such as "Incoming call from 🇦🇹 Austria"
+while a foreign number rings. The notification also says whether the number is on your allowed
+list. The country comes from the built-in table, and nothing is looked up online. Contacts and
+numbers from your own country don't get one, because the phone already shows enough for those.
+Telling contacts apart needs access to your contacts, which the app asks for when you turn the
+setting on. Without it, contacts get the notification too.
+
+The notification is silent. It clears itself after 45 seconds, or when the next call comes in,
+because CallGuard can't see when a call ends. It's off by default.
+
 ## Requirements
 
 - Android 10+ (minSdk 29)
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
-- The only permission is `READ_CONTACTS`, used for the contacts exception. It's optional: the app
-  asks for it only when you turn on "Allow foreign contacts"
+- Both permissions are optional, and the app asks for each only when you turn on the setting that
+  needs it: `READ_CONTACTS` for "Allow foreign contacts" and "Show the caller's country", and
+  `POST_NOTIFICATIONS` (Android 13+) for "Show the caller's country"
 
 ## Build
 
