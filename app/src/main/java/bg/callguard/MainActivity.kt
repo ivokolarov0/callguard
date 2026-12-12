@@ -100,6 +100,7 @@ class MainActivity : Activity() {
     private var stats: Stats? = null
     private var statsDays = 7
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var recentListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var listsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val dateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = showStats()
@@ -250,7 +251,9 @@ class MainActivity : Activity() {
         refreshNotify()
         refreshLists()
         refreshLog()
+        refreshRecent()
         logListener = store.onLogChanged { refreshLog() }
+        recentListener = store.onRecentChanged { refreshRecent() }
         listsListener = store.onListsChanged { refreshLists() }
         // Алармата се губи при принудително спиране на приложението: насрочваме я наново при всяко отваряне.
         Notifier.schedule(this)
@@ -273,6 +276,8 @@ class MainActivity : Activity() {
         super.onPause()
         logListener?.let { store.removeListener(it) }
         logListener = null
+        recentListener?.let { store.removeListener(it) }
+        recentListener = null
         listsListener?.let { store.removeListener(it) }
         listsListener = null
         unregisterReceiver(dateReceiver)
@@ -804,11 +809,8 @@ class MainActivity : Activity() {
             val entries = store.blocked()
             val total = store.totalBlocked()
             val stats = store.stats()
-            val recent = store.recent()
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                this.recent = recent
-                showRecent()
                 showLog(entries, total)
                 this.stats = stats
                 showStats()
@@ -818,9 +820,21 @@ class MainActivity : Activity() {
 
     // --- Последни обаждания ---------------------------------------------------------------
 
+    private fun refreshRecent() {
+        io.execute {
+            val recent = store.recent()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                this.recent = recent
+                showRecent()
+            }
+        }
+    }
+
     /**
      * Пуснатите обаждания, по един ред на номер (последното му обаждане). Номерата, които вече са
      * в някой списък, не се показват: решават се от него, а не от правилото, което ги е пуснало.
+     * Номерата са записани в международен вид, затова не зависят от текущо избраната държава.
      */
     private fun showRecent() {
         val entries = recent ?: return
@@ -832,7 +846,8 @@ class MainActivity : Activity() {
             .filter { !NumberRules.isListed(it.first, home, lists) }
         recentEmpty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         recentHint.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
-        clearRecent.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        // Скритите (вече в списък) записи не се виждат, затова без редове бутонът само би объркал.
+        clearRecent.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
 
         val locale = appLocale()
         val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale)
@@ -840,7 +855,9 @@ class MainActivity : Activity() {
         for ((pattern, e) in rows) {
             val row = layoutInflater.inflate(R.layout.item_recent, recentBox, false)
             row.findViewById<TextView>(R.id.number).text = e.number
-            row.findViewById<TextView>(R.id.detail).text = "${logReasonText(e.reason, home)} · ${format.format(Date(e.time))}"
+            // "Номер от България" е държавата на самия номер, не на избраната сега.
+            val country = Countries.forNumber(pattern, preferred = home) ?: home
+            row.findViewById<TextView>(R.id.detail).text = "${logReasonText(e.reason, country)} · ${format.format(Date(e.time))}"
             row.findViewById<View>(R.id.block).apply {
                 contentDescription = getString(R.string.recent_block_desc, e.number)
                 setOnClickListener { addRecentToList(white = false, pattern) }

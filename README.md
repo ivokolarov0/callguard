@@ -191,8 +191,8 @@ corner. It follows your phone's light or dark theme.
 Tap a number in the blocked calls list to add it to your allowed list.
 
 The Recent calls section lists the latest 50 calls that rang, so a number that got through can be
-blocked in one tap with its Block button. Tap the number itself to add it to your allowed list
-instead. Only calls let through by your country setting or as a contact show up there: numbers on
+blocked in one tap with its Block button. Tap the number itself to choose whether to always block
+it or always allow it. Only calls let through by your country setting or as a contact show up there: numbers on
 your lists, hidden numbers and short numbers like 112 don't. CallGuard keeps this list itself
 rather than reading your phone's call log, so it needs no extra permission, but it only has calls
 that came in while CallGuard was your caller ID & spam app. Like the blocked calls list, it stays on

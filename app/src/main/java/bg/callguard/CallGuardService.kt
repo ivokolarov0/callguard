@@ -70,7 +70,8 @@ class CallGuardService : CallScreeningService() {
             }
             if (NumberRules.isRecentCall(number, verdict, home)) {
                 try {
-                    Store(this).addRecent(number!!.trim(), verdict.reason.name)
+                    // В международен вид: националният формат зависи от държавата, а тя може да се смени.
+                    Store(this).addRecent(NumberRules.canonical(number, home), verdict.reason.name)
                 } catch (e: Exception) {
                     Log.w(TAG, "could not write the recent-calls log", e)
                 }

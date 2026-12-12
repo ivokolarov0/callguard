@@ -215,7 +215,7 @@ class Store(context: Context) {
     private fun totalOr(logSize: Int): Long =
         if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else logSize.toLong()
 
-    /** Отворения екран се абонира тук, за да опресни списъците, щом се появи нов запис (блокиран или пуснат). */
+    /** Отворения екран се абонира тук, за да опресни списъка, щом се появи нов запис. */
     fun onLogChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_LOG_VERSION) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
@@ -253,7 +253,7 @@ class Store(context: Context) {
     fun addRecent(number: String, reason: String) = synchronized(LOCK) {
         val entries = (read(recentFile) + Entry(System.currentTimeMillis(), number, reason)).takeLast(RECENT_MAX)
         writeAtomic(recentFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
-        touchLog()
+        touchRecent()
     }
 
     /** Най-новите първи. */
@@ -261,8 +261,17 @@ class Store(context: Context) {
 
     fun clearRecent() = synchronized(LOCK) {
         recentFile.delete()
-        touchLog()
+        touchRecent()
     }
+
+    /** Като [onLogChanged], но за "Последни обаждания": пуснатото обаждане не презарежда лога и статистиката. */
+    fun onRecentChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_RECENT_VERSION) listener() }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        return l
+    }
+
+    private fun touchRecent() = prefs.edit().putLong(K_RECENT_VERSION, System.nanoTime()).apply()
 
     private fun read(file: File = logFile): List<Entry> {
         if (!file.exists()) return emptyList()
@@ -291,6 +300,7 @@ class Store(context: Context) {
         private const val K_SHOW_COUNTRY = "show_country"
         private const val K_ONLY_CONTACTS = "only_contacts"
         private const val K_LOG_VERSION = "log_version"
+        private const val K_RECENT_VERSION = "recent_version"
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
