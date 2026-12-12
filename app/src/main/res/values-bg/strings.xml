@@ -18,9 +18,12 @@
     <string name="setting_enabled_desc">Обаждания извън %1$s. Списъците работят и без това</string>
     <string name="setting_contacts">Пускай чужди контакти</string>
     <string name="setting_contacts_desc">Чужди номера от контактите ти звънят нормално. Иска достъп до контактите</string>
+    <string name="setting_only_contacts">Пускай само контакти</string>
+    <string name="setting_only_contacts_desc">Блокира всеки номер, който не е в контактите ти, от всяка държава. Списъците и късите номера като 112 работят. Иска достъп до контактите</string>
     <string name="setting_hidden">Пускай скрити номера</string>
     <string name="setting_hidden_desc">Private и Unknown. Изключи, за да ги блокираш</string>
     <string name="contacts_denied">CallGuard няма достъп до контактите, затова и чуждите контакти се блокират. Натисни, за да разрешиш.</string>
+    <string name="contacts_denied_only">CallGuard няма достъп до контактите, затова „Пускай само контакти“ е спряно и непознатите номера звънят. Натисни, за да разрешиш.</string>
     <string name="contacts_denied_notice">CallGuard няма достъп до контактите и не може да ги различи, затова показва държавата и за тях. Натисни, за да разрешиш.</string>
     <string name="setting_show_country">Показвай държавата на обаждащия се</string>
     <string name="setting_show_country_desc">Известие, докато звъни непознат чужд номер. Нищо не се търси онлайн</string>
@@ -113,6 +116,7 @@
     <string name="reason_blacklist">В списъка с блокирани</string>
     <string name="reason_foreign_contact">Чужд номер от контактите</string>
     <string name="reason_foreign">Чужд номер</string>
+    <string name="reason_not_contact">Не е в контактите</string>
     <string name="reason_error">Грешка при проверката, обаждането е пуснато</string>
 
     <string name="channel_calls">Блокирани обаждания</string>

@@ -42,9 +42,13 @@ class CallGuardService : CallScreeningService() {
                 val s = store.settings
                 settings = s
                 home = s.home
-                checked = NumberRules.needsContactCheck(number, s)
-                isContact = checked && Contacts.contains(this, number!!)
-                NumberRules.decide(number, isContact, s, store.lists())
+                val lists = store.lists()
+                checked = NumberRules.needsContactCheck(number, s, lists)
+                // Без достъп до контактите или при грешка в търсенето "Пускай само контакти" не блокира:
+                // всеки номер би изглеждал непознат. Достъпът се проверява веднъж, в самото търсене.
+                val found = if (checked) Contacts.lookup(this, number!!) else false
+                isContact = found == true
+                NumberRules.decide(number, isContact, s, lists, contactsReadable = found != null)
             } catch (e: Exception) {
                 Log.w(TAG, "screening failed, letting the call through", e)
                 Verdict(true, NumberRules.origin(number, home), Reason.ERROR)

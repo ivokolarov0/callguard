@@ -219,6 +219,36 @@
                     android:layout_marginStart="12dp" />
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/rowOnlyContacts"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_only_contacts" />
+
+                    <TextView
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_only_contacts_desc" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swOnlyContacts"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/contactsHint"
                 style="@style/Text"

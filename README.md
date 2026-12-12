@@ -49,12 +49,22 @@ The rules are checked top to bottom, and the first one that matches wins.
 | Hidden, private or unknown number | Depends on a setting (allowed by default; turn it off to block them) |
 | On your allowed list | Allow, from any country |
 | On your blocked list | Reject, from any country, your own country and contacts included |
+| Not in your contacts, when "Allow only contacts" is on | Reject, from any country. Short numbers (112, 1xx) are not affected |
 | Your country's code (`+359…`, `00359…`) | Allow |
 | National format (`0888…`) and short numbers (112, 1xx) | Allow |
 | Any other country code (`+44…`, `0049…`) | Reject, unless it's in your contacts and that option is on. Allowed when "Block foreign numbers" is off |
 
 Turning off "Block foreign numbers" only turns off the country rule. Your lists and the hidden-number
 setting keep working, so you can use CallGuard with your own lists only.
+
+"Allow only contacts" is off by default and doesn't depend on "Block foreign numbers". A contact
+still goes through the rules below it, so a foreign contact rings only if "Allow foreign contacts"
+is on too (or "Block foreign numbers" is off). Short numbers are numbers of up to 6 digits without
+a country code; in countries where ordinary numbers are that short too (the Falklands, Andorra,
+Greenland and a few others), only numbers of up to 3 digits count. A caller can fake a short
+number, and such a call still rings. If CallGuard can't read your contacts, or the lookup fails,
+this rule is skipped so calls still ring, and the main screen shows a warning when access is
+missing. Contacts in a work profile count as contacts.
 
 ### Countries
 
@@ -114,7 +124,7 @@ because CallGuard can't see when a call ends. It's off by default.
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
 - Permissions. The two that need your approval are optional, and the app asks for each only when
   you turn on a setting that needs it:
-  - `READ_CONTACTS` for "Allow foreign contacts" and "Show the caller's country".
+  - `READ_CONTACTS` for "Allow only contacts", "Allow foreign contacts" and "Show the caller's country".
   - `POST_NOTIFICATIONS` (Android 13+) for "Show the caller's country" and "Notify me about
     blocked calls".
   - `RECEIVE_BOOT_COMPLETED` (granted at install) schedules the daily summary again after the
