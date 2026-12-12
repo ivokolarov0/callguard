@@ -3,8 +3,10 @@
 
     <!-- По желание: за да пуска чужди номера, които са в контактите. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- По желание: за известието с държавата на обаждащия се (Android 13+). -->
+    <!-- По желание (Android 13+): за известието с държавата на обаждащия се и за блокираните обаждания. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- За да насрочи наново дневното обобщение след рестарт. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
@@ -29,5 +31,20 @@
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".Notifier$NotifyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".Notifier$RescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

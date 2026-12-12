@@ -69,6 +69,13 @@ class CallGuardService : CallScreeningService() {
                 } catch (e: Exception) {
                     Log.w(TAG, "could not write the blocked-calls log", e)
                 }
+                try {
+                    if (Store(this).notifyMode == NotifyMode.EVERY_CALL) {
+                        Notifier.blockedCall(this, number?.trim().orEmpty(), verdict.reason.name, home)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "could not show the blocked-call notification", e)
+                }
             }
             Log.i(TAG, "${verdict.origin} -> ${if (verdict.allow) "пуснат" else "отхвърлен"} (${verdict.reason})")
         }.start()

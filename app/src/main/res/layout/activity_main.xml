@@ -304,6 +304,53 @@
                 android:text="@string/notify_denied"
                 android:textColor="@color/on_warning_container"
                 android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/rowNotify"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_notify" />
+
+                    <TextView
+                        android:id="@+id/notifyValue"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="no"
+                    android:text="@string/change"
+                    android:textColor="@color/primary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/blockedNotifyHint"
+                style="@style/Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_hint"
+                android:padding="12dp"
+                android:text="@string/notifications_denied"
+                android:textColor="@color/on_warning_container"
+                android:textSize="13sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <!-- Бял и черен списък -->
@@ -417,7 +464,9 @@
         </LinearLayout>
 
         <!-- Блокирани обаждания -->
-        <LinearLayout style="@style/Card">
+        <LinearLayout
+            android:id="@+id/logCard"
+            style="@style/Card">
 
             <LinearLayout
                 android:layout_width="match_parent"
