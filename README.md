@@ -90,16 +90,34 @@ You add entries yourself in the app, under "Your lists". An entry is either one 
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
 
-Rejected calls don't ring and are added to a list in the app (the last 200). By default they don't
-show a notification either.
+Blocked calls don't ring and are added to a list in the app (the last 200). By default CallGuard
+doesn't show a notification for them either. Rejected calls leave no trace on screen; a silenced
+call is shown while it lasts, and your phone then shows its own missed-call notification.
+
+### Reject or silence
+
+"Reject" in the table above means the call is blocked. Under Settings › When a call is blocked you
+choose what that does:
+
+- **Reject** (default): CallGuard hangs up the call straight away. The caller usually hears a busy
+  tone or goes to voicemail, depending on the carrier. The call still shows up in your phone's call
+  log, marked as blocked.
+- **Silence**: the call isn't hung up. Your phone shows it but doesn't ring or vibrate, the caller
+  hears it ringing until they give up, and it ends up in your phone's call log as a missed call.
+  You can still answer it while it's on screen. To the caller it looks as if you didn't pick up.
+
+Either way the call is added to CallGuard's blocked calls list and counted in the statistics as
+soon as it comes in. A silenced call stays there even if you answer it, because CallGuard can't
+see what happens to a call after it decides.
 
 ### Notifications
 
 Under Settings › Notify me about blocked calls you can choose:
 
-- **Off** (default): calls are blocked quietly.
+- **Off** (default): no notifications from CallGuard.
 - **Every call**: a silent notification with the number and the reason, and an "Allow this number"
-  button that adds it to your allowed list.
+  button that adds it to your allowed list. With Silence it says "Silenced" instead of "Blocked",
+  because the call is still on screen and you can answer it.
 - **Daily summary**: one silent notification a day at a time you pick (20:00 by default), such as
   "3 calls blocked · Since 11 Dec, 20:00". Tap it to open the blocked calls list. If nothing was
   blocked since the last summary, there's no notification. The time is approximate: to save battery,

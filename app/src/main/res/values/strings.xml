@@ -37,8 +37,13 @@
     <string name="notice_title">Incoming call from %s</string>
     <string name="notice_allowed">On your allowed list</string>
     <string name="notice_not_listed">Not on your allowed list</string>
+    <string name="setting_block_action">When a call is blocked</string>
+    <string name="block_reject">Reject</string>
+    <string name="block_reject_desc">Hang up. The caller usually hears a busy tone</string>
+    <string name="block_silence">Silence</string>
+    <string name="block_silence_desc">Don\'t ring. The call stays on screen and you can still answer it. If you don\'t, it shows up as missed</string>
     <string name="setting_notify">Notify me about blocked calls</string>
-    <string name="notify_off">Off. Calls are blocked quietly</string>
+    <string name="notify_off">Off. No notifications from CallGuard</string>
     <string name="notify_every">Every call</string>
     <string name="notify_every_desc">A quiet notification for every blocked call</string>
     <string name="notify_daily">Daily summary</string>
@@ -127,6 +132,7 @@
     <string name="channel_calls">Blocked calls</string>
     <string name="channel_summary">Daily summary</string>
     <string name="notify_call_title">Blocked: %s</string>
+    <string name="notify_call_title_silenced">Silenced: %s</string>
     <string name="notify_allow">Allow this number</string>
     <string name="notify_summary_text">Since %s. Tap to see them.</string>
 </resources>

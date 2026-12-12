@@ -17,7 +17,7 @@ class CallGuardService : CallScreeningService() {
 
     override fun onScreenCall(details: Call.Details) {
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) {
-            respond(details, allow = true)
+            respond(details, allow = true, BlockAction.REJECT)
             return
         }
         // Не знаем кога е свършило предишното обаждане, затова неговото известие се маха тук.
@@ -37,8 +37,10 @@ class CallGuardService : CallScreeningService() {
             var settings: Settings? = null
             var checked = false
             var isContact = false
+            var action = BlockAction.REJECT
             val verdict = try {
                 val store = Store(this)
+                action = store.blockAction
                 val s = store.settings
                 settings = s
                 home = s.home
@@ -53,7 +55,7 @@ class CallGuardService : CallScreeningService() {
                 Log.w(TAG, "screening failed, letting the call through", e)
                 Verdict(true, NumberRules.origin(number, home), Reason.ERROR)
             }
-            main.post { respond(details, verdict.allow) }
+            main.post { respond(details, verdict.allow, action) }
             // Обаждането вече е пуснато: търсенето в контактите само заради известието не го бави.
             settings?.let { s ->
                 try {
@@ -75,21 +77,29 @@ class CallGuardService : CallScreeningService() {
                 }
                 try {
                     if (Store(this).notifyMode == NotifyMode.EVERY_CALL) {
-                        Notifier.blockedCall(this, number?.trim().orEmpty(), verdict.reason.name, home)
+                        Notifier.blockedCall(this, number?.trim().orEmpty(), verdict.reason.name, home, action)
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "could not show the blocked-call notification", e)
                 }
             }
-            Log.i(TAG, "${verdict.origin} -> ${if (verdict.allow) "пуснат" else "отхвърлен"} (${verdict.reason})")
+            val outcome = when {
+                verdict.allow -> "пуснат"
+                action == BlockAction.SILENCE -> "заглушен"
+                else -> "отхвърлен"
+            }
+            Log.i(TAG, "${verdict.origin} -> $outcome (${verdict.reason})")
         }.start()
     }
 
-    private fun respond(details: Call.Details, allow: Boolean) {
-        val response = if (allow) {
-            CallResponse.Builder().build()
-        } else {
-            CallResponse.Builder()
+    private fun respond(details: Call.Details, allow: Boolean, action: BlockAction) {
+        val response = when {
+            allow -> CallResponse.Builder().build()
+            // Обаждането не се спира: телефонът го показва без звън и то остава като пропуснато.
+            action == BlockAction.SILENCE -> CallResponse.Builder()
+                .setSilenceCall(true)
+                .build()
+            else -> CallResponse.Builder()
                 .setDisallowCall(true)
                 .setRejectCall(true)
                 .setSkipNotification(true)

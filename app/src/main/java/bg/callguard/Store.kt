@@ -86,6 +86,11 @@ class Store(context: Context) {
             edit.apply()
         }
 
+    /** Какво става с блокираното обаждане. По подразбиране се отхвърля, както преди тази настройка. */
+    var blockAction: BlockAction
+        get() = BlockAction.entries.firstOrNull { it.name == prefs.getString(K_BLOCK_ACTION, null) } ?: BlockAction.REJECT
+        set(value) = prefs.edit().putString(K_BLOCK_ACTION, value.name).apply()
+
     /** Часът на дневното обобщение, в минути от полунощ (местно време). */
     var summaryMinutes: Int
         get() = prefs.getInt(K_SUMMARY_TIME, DEFAULT_SUMMARY_MINUTES).coerceIn(0, 24 * 60 - 1)
@@ -269,6 +274,7 @@ class Store(context: Context) {
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
         private const val K_NOTIFY = "notify_mode"
+        private const val K_BLOCK_ACTION = "block_action"
         private const val K_SUMMARY_TIME = "summary_minutes"
         private const val K_SUMMARY_BASE = "summary_base_total"
         private const val K_SUMMARY_SINCE = "summary_since"
@@ -278,3 +284,9 @@ class Store(context: Context) {
 }
 
 enum class NotifyMode { OFF, EVERY_CALL, DAILY }
+
+/**
+ * REJECT: обаждането се прекъсва и не звъни. SILENCE: телефонът го показва, без да звъни, обаждащият
+ * се чува сигнал, докато не се откаже, а в списъка с обаждания то остава като пропуснато.
+ */
+enum class BlockAction { REJECT, SILENCE }
