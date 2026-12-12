@@ -13,7 +13,8 @@ import java.util.Locale
 
 /**
  * Настройки в SharedPreferences, лог на последните [MAX] блокирани обаждания във файл и
- * статистика ([Stats]) в отделен файл, която не се трие заедно с лога.
+ * статистика ([Stats]) в отделен файл, която не се трие заедно с лога. Пуснатите обаждания, които
+ * могат да се блокират оттам, са в трети файл ([recent]).
  */
 class Store(context: Context) {
 
@@ -23,6 +24,7 @@ class Store(context: Context) {
     private val prefs = app.getSharedPreferences("callguard", Context.MODE_PRIVATE)
     private val logFile = File(app.filesDir, "blocked.log")
     private val statsFile = File(app.filesDir, "stats.txt")
+    private val recentFile = File(app.filesDir, "recent.log")
 
     var settings: Settings
         get() = Settings(
@@ -213,7 +215,7 @@ class Store(context: Context) {
     private fun totalOr(logSize: Int): Long =
         if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else logSize.toLong()
 
-    /** Отворения екран се абонира тук, за да опресни списъка, щом се появи нов запис. */
+    /** Отворения екран се абонира тук, за да опресни списъците, щом се появи нов запис (блокиран или пуснат). */
     fun onLogChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_LOG_VERSION) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
@@ -244,9 +246,27 @@ class Store(context: Context) {
         touchLog()
     }
 
-    private fun read(): List<Entry> {
-        if (!logFile.exists()) return emptyList()
-        return logFile.readLines().mapNotNull { line ->
+    /**
+     * Пуснатото обаждане в "Последни обаждания" (последните [RECENT_MAX]), за да се блокира номерът
+     * с едно натискане. Като лога на блокираните: остава само на телефона и се трие с [clearRecent].
+     */
+    fun addRecent(number: String, reason: String) = synchronized(LOCK) {
+        val entries = (read(recentFile) + Entry(System.currentTimeMillis(), number, reason)).takeLast(RECENT_MAX)
+        writeAtomic(recentFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
+        touchLog()
+    }
+
+    /** Най-новите първи. */
+    fun recent(): List<Entry> = synchronized(LOCK) { read(recentFile).asReversed() }
+
+    fun clearRecent() = synchronized(LOCK) {
+        recentFile.delete()
+        touchLog()
+    }
+
+    private fun read(file: File = logFile): List<Entry> {
+        if (!file.exists()) return emptyList()
+        return file.readLines().mapNotNull { line ->
             val p = line.split('\t')
             val time = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             if (p.size < 3) null else Entry(time, p[1], p[2])
@@ -257,6 +277,7 @@ class Store(context: Context) {
 
     companion object {
         const val MAX = 200
+        const val RECENT_MAX = 50
 
         /** Денят от 1970-01-01 по местно време. */
         fun day(time: Long): Long = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()

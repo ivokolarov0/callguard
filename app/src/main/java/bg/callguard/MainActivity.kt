@@ -45,7 +45,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-/** Един екран: състояние, настройки, списъци, проверка на номер, статистика, лог на блокираните. */
+/** Един екран: състояние, настройки, списъци, проверка на номер, статистика, последни и блокирани обаждания. */
 class MainActivity : Activity() {
 
     private lateinit var store: Store
@@ -74,6 +74,12 @@ class MainActivity : Activity() {
     private lateinit var blockedBox: LinearLayout
     private lateinit var checkInput: EditText
     private lateinit var checkResult: TextView
+    private lateinit var recentEmpty: TextView
+    private lateinit var recentHint: TextView
+    private lateinit var recentBox: LinearLayout
+    private lateinit var clearRecent: View
+    /** null, докато файлът не е прочетен във фонова нишка. */
+    private var recent: List<Store.Entry>? = null
     private lateinit var logEmpty: TextView
     private lateinit var logHint: TextView
     private lateinit var logBox: LinearLayout
@@ -142,6 +148,10 @@ class MainActivity : Activity() {
         blockedBox = findViewById(R.id.blockedBox)
         checkInput = findViewById(R.id.checkInput)
         checkResult = findViewById(R.id.checkResult)
+        recentEmpty = findViewById(R.id.recentEmpty)
+        recentHint = findViewById(R.id.recentHint)
+        recentBox = findViewById(R.id.recentBox)
+        clearRecent = findViewById(R.id.clearRecent)
         logEmpty = findViewById(R.id.logEmpty)
         logHint = findViewById(R.id.logHint)
         logBox = findViewById(R.id.logBox)
@@ -205,6 +215,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
+        clearRecent.setOnClickListener { confirmClearRecent() }
         resetStats.setOnClickListener { confirmResetStats() }
         range7.setOnClickListener { setStatsRange(7) }
         range30.setOnClickListener { setStatsRange(30) }
@@ -717,6 +728,8 @@ class MainActivity : Activity() {
         blockedTitle.text = getString(R.string.list_blocked, lists.black.size)
         fillList(allowedBox, lists.white, white = true)
         fillList(blockedBox, lists.black, white = false)
+        // Номер, добавен в списък, излиза от "Последни обаждания".
+        showRecent()
     }
 
     private fun fillList(box: LinearLayout, entries: Set<String>, white: Boolean) {
@@ -791,13 +804,75 @@ class MainActivity : Activity() {
             val entries = store.blocked()
             val total = store.totalBlocked()
             val stats = store.stats()
+            val recent = store.recent()
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
+                this.recent = recent
+                showRecent()
                 showLog(entries, total)
                 this.stats = stats
                 showStats()
             }
         }
+    }
+
+    // --- Последни обаждания ---------------------------------------------------------------
+
+    /**
+     * Пуснатите обаждания, по един ред на номер (последното му обаждане). Номерата, които вече са
+     * в някой списък, не се показват: решават се от него, а не от правилото, което ги е пуснало.
+     */
+    private fun showRecent() {
+        val entries = recent ?: return
+        val home = home()
+        val lists = store.lists()
+        val rows = entries
+            .mapNotNull { e -> NumberRules.listPattern(e.number, home)?.let { it to e } }
+            .distinctBy { it.first }
+            .filter { !NumberRules.isListed(it.first, home, lists) }
+        recentEmpty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        recentHint.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        clearRecent.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+
+        val locale = appLocale()
+        val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale)
+        recentBox.removeAllViews()
+        for ((pattern, e) in rows) {
+            val row = layoutInflater.inflate(R.layout.item_recent, recentBox, false)
+            row.findViewById<TextView>(R.id.number).text = e.number
+            row.findViewById<TextView>(R.id.detail).text = "${logReasonText(e.reason, home)} · ${format.format(Date(e.time))}"
+            row.findViewById<View>(R.id.block).apply {
+                contentDescription = getString(R.string.recent_block_desc, e.number)
+                setOnClickListener { addRecentToList(white = false, pattern) }
+            }
+            row.setOnClickListener { chooseRecentList(e.number, pattern) }
+            recentBox.addView(row)
+        }
+    }
+
+    private fun chooseRecentList(number: String, pattern: String) {
+        AlertDialog.Builder(this)
+            .setTitle(number)
+            .setMessage(R.string.recent_choice_text)
+            .setPositiveButton(R.string.add_block) { _, _ -> addRecentToList(white = false, pattern) }
+            .setNeutralButton(R.string.add_allow) { _, _ -> addRecentToList(white = true, pattern) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun addRecentToList(white: Boolean, pattern: String) {
+        store.addToList(white, pattern)
+        refreshLists()
+        toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+    }
+
+    private fun confirmClearRecent() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.recent_clear_title)
+            .setMessage(R.string.recent_clear_text)
+            .setPositiveButton(R.string.log_clear) { _, _ -> io.execute { store.clearRecent() } }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     // --- Статистика ------------------------------------------------------------------------
