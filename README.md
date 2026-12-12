@@ -80,15 +80,45 @@ You add entries yourself in the app, under "Your lists". An entry is either one 
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
 
-Rejected calls don't ring, don't show a notification, and are added to a list in the app
-(the last 200).
+Rejected calls don't ring and are added to a list in the app (the last 200). By default they don't
+show a notification either.
+
+### Notifications
+
+Under Settings › Notify me about blocked calls you can choose:
+
+- **Off** (default): calls are blocked quietly.
+- **Every call**: a silent notification with the number and the reason, and an "Allow this number"
+  button that adds it to your allowed list.
+- **Daily summary**: one silent notification a day at a time you pick (20:00 by default), such as
+  "3 calls blocked · Since 11 Dec, 20:00". Tap it to open the blocked calls list. If nothing was
+  blocked since the last summary, there's no notification. The time is approximate: to save battery,
+  Android may deliver it up to 15 minutes late, or later if the phone has been idle for a long time.
+  If the phone was off at that time, the summary comes as soon as the phone is on again.
+
+### Who's calling
+
+Turn on "Show the caller's country" to get a notification such as "Incoming call from 🇦🇹 Austria"
+while a foreign number rings. The notification also says whether the number is on your allowed
+list. The country comes from the built-in table, and nothing is looked up online. Contacts and
+numbers from your own country don't get one, because the phone already shows enough for those.
+Telling contacts apart needs access to your contacts, which the app asks for when you turn the
+setting on. Without it, contacts get the notification too.
+
+The notification is silent. It clears itself after 45 seconds, or when the next call comes in,
+because CallGuard can't see when a call ends. It's off by default.
 
 ## Requirements
 
 - Android 10+ (minSdk 29)
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
-- The only permission is `READ_CONTACTS`, used for the contacts exception. It's optional: the app
-  asks for it only when you turn on "Allow foreign contacts"
+- Permissions. The two that need your approval are optional, and the app asks for each only when
+  you turn on a setting that needs it:
+  - `READ_CONTACTS` for "Allow foreign contacts" and "Show the caller's country".
+  - `POST_NOTIFICATIONS` (Android 13+) for "Show the caller's country" and "Notify me about
+    blocked calls".
+  - `RECEIVE_BOOT_COMPLETED` (granted at install) schedules the daily summary again after the
+    phone restarts.
 
 ## Build
 

@@ -3,6 +3,7 @@ package bg.callguard
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.TimePickerDialog
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -10,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.Uri
@@ -22,6 +24,7 @@ import android.text.TextWatcher
 import android.text.format.DateFormat
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.widget.BaseAdapter
 import android.widget.Button
@@ -29,6 +32,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -36,6 +40,7 @@ import java.text.Collator
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -56,6 +61,10 @@ class MainActivity : Activity() {
     private lateinit var swContacts: Switch
     private lateinit var swHidden: Switch
     private lateinit var contactsHint: TextView
+    private lateinit var swShowCountry: Switch
+    private lateinit var notifyHint: TextView
+    private lateinit var notifyValue: TextView
+    private lateinit var blockedNotifyHint: TextView
     private lateinit var listInput: EditText
     private lateinit var allowedTitle: TextView
     private lateinit var allowedBox: LinearLayout
@@ -83,12 +92,16 @@ class MainActivity : Activity() {
     private var stats: Stats? = null
     private var statsDays = 7
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var listsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val dateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = showStats()
     }
     private val io = Executors.newSingleThreadExecutor()
     private var roleRequestedAt = 0L
     private var contactsAskedAt = 0L
+    private var notifyAskedAt = 0L
+    private var blockedNotifyAskedAt = 0L
+    private var scrollToLogPending = false
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Lang.wrap(newBase))
@@ -112,6 +125,10 @@ class MainActivity : Activity() {
         swContacts = findViewById(R.id.swContacts)
         swHidden = findViewById(R.id.swHidden)
         contactsHint = findViewById(R.id.contactsHint)
+        swShowCountry = findViewById(R.id.swShowCountry)
+        notifyHint = findViewById(R.id.notifyHint)
+        notifyValue = findViewById(R.id.notifyValue)
+        blockedNotifyHint = findViewById(R.id.blockedNotifyHint)
         listInput = findViewById(R.id.listInput)
         allowedTitle = findViewById(R.id.allowedTitle)
         allowedBox = findViewById(R.id.allowedBox)
@@ -143,17 +160,26 @@ class MainActivity : Activity() {
         swEnabled.isChecked = s.enabled
         swContacts.isChecked = s.allowContacts
         swHidden.isChecked = s.allowHidden
+        swShowCountry.isChecked = s.showCountry
         swEnabled.setOnCheckedChangeListener { _, _ -> saveSettings() }
         swContacts.setOnCheckedChangeListener { _, checked ->
             saveSettings()
             if (checked) askContacts()
         }
         swHidden.setOnCheckedChangeListener { _, _ -> saveSettings() }
+        swShowCountry.setOnCheckedChangeListener { _, checked ->
+            saveSettings()
+            if (checked) askNotifications()
+        }
         findViewById<View>(R.id.rowCountry).setOnClickListener { chooseHomeCountry() }
         findViewById<View>(R.id.rowEnabled).setOnClickListener { swEnabled.toggle() }
         findViewById<View>(R.id.rowContacts).setOnClickListener { swContacts.toggle() }
         findViewById<View>(R.id.rowHidden).setOnClickListener { swHidden.toggle() }
+        findViewById<View>(R.id.rowShowCountry).setOnClickListener { swShowCountry.toggle() }
         contactsHint.setOnClickListener { askContacts() }
+        notifyHint.setOnClickListener { askNotifications() }
+        findViewById<View>(R.id.rowNotify).setOnClickListener { chooseNotifyMode() }
+        blockedNotifyHint.setOnClickListener { askBlockedNotifications(fromHint = true) }
 
         enableButton.setOnClickListener { requestRole() }
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
@@ -176,6 +202,13 @@ class MainActivity : Activity() {
             setOnClickListener { chooseLanguage() }
         }
         findViewById<TextView>(R.id.footer).text = getString(R.string.footer, versionName())
+        if (savedInstanceState == null) showLogIfAsked(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showLogIfAsked(intent)
     }
 
     override fun onResume() {
@@ -183,9 +216,14 @@ class MainActivity : Activity() {
         refreshStatus()
         refreshCountry()
         refreshContactsHint()
+        refreshNotifyHint()
+        refreshNotify()
         refreshLists()
         refreshLog()
         logListener = store.onLogChanged { refreshLog() }
+        listsListener = store.onListsChanged { refreshLists() }
+        // Алармата се губи при принудително спиране на приложението: насрочваме я наново при всяко отваряне.
+        Notifier.schedule(this)
         // В полунощ (или при смяна на часа) графиката трябва да се премести с един ден.
         registerReceiver(dateReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_DATE_CHANGED)
@@ -203,6 +241,8 @@ class MainActivity : Activity() {
         super.onPause()
         logListener?.let { store.removeListener(it) }
         logListener = null
+        listsListener?.let { store.removeListener(it) }
+        listsListener = null
         unregisterReceiver(dateReceiver)
     }
 
@@ -229,6 +269,18 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         refreshContactsHint()
+        refreshNotifyHint()
+        refreshNotify()
+        // Прекъсната заявка (напр. при пресъздаване на екрана) не е отказ: нищо не променяме.
+        if (grantResults.isEmpty()) return
+        if (requestCode == REQ_NOTIFY) {
+            onNotificationsResult(permissions)
+            return
+        }
+        if (requestCode == REQ_BLOCKED_NOTIFY) {
+            onBlockedNotifyResult()
+            return
+        }
         if (requestCode != REQ_CONTACTS || Contacts.canRead(this)) return
         // След два отказа системата не показва диалога и връща отказ веднага. Тогава отваряме
         // настройките на приложението, където достъпът се дава на ръка, а превключвателят остава
@@ -283,9 +335,11 @@ class MainActivity : Activity() {
             enabled = swEnabled.isChecked,
             allowContacts = swContacts.isChecked,
             allowHidden = swHidden.isChecked,
+            showCountry = swShowCountry.isChecked,
         )
         refreshStatus()
         refreshContactsHint()
+        refreshNotifyHint()
     }
 
     private fun home(): Country = store.settings.home
@@ -310,8 +364,7 @@ class MainActivity : Activity() {
 
     private fun appLocale(): Locale = resources.configuration.locales[0]
 
-    private fun countryName(c: Country, locale: Locale = appLocale()): String =
-        Locale.Builder().setRegion(c.iso).build().getDisplayCountry(locale).ifEmpty { c.iso }
+    private fun countryName(c: Country, locale: Locale = appLocale()): String = Countries.name(c, locale)
 
     /** "🇧🇬 България · +359" */
     private fun countryLabel(c: Country): String = "${Countries.flag(c.iso)} ${countryName(c)} · +${c.code}"
@@ -387,7 +440,175 @@ class MainActivity : Activity() {
     }
 
     private fun refreshContactsHint() {
-        contactsHint.visibility = if (swContacts.isChecked && !Contacts.canRead(this)) View.VISIBLE else View.GONE
+        // Контактите трябват и на "Пускай чужди контакти", и на известието, за да не се показва за контакт.
+        val needed = swContacts.isChecked || swShowCountry.isChecked
+        contactsHint.visibility = if (needed && !Contacts.canRead(this)) View.VISIBLE else View.GONE
+        contactsHint.setText(if (swContacts.isChecked) R.string.contacts_denied else R.string.contacts_denied_notice)
+    }
+
+    /**
+     * Пита за известията (Android 13+), само когато потребителят включи "Показвай държавата". Пита и
+     * за контактите: без тях контактите не могат да се различат и също получават известие. Те не са
+     * задължителни: при отказ остава бележката под настройките.
+     */
+    private fun askNotifications() {
+        val wanted = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (!Contacts.canRead(this@MainActivity)) add(Manifest.permission.READ_CONTACTS)
+        }
+        if (wanted.isNotEmpty()) {
+            notifyAskedAt = SystemClock.elapsedRealtime()
+            requestPermissions(wanted.toTypedArray(), REQ_NOTIFY)
+        } else if (!CallerNotifier.canPost(this)) {
+            // Разрешението го има, но известията са спрени от настройките: там се пускат на ръка.
+            openNotificationSettings()
+        }
+    }
+
+    /** Същото като при контактите: отказ в диалога изключва превключвателя, пропуснат диалог отваря настройките. */
+    private fun onNotificationsResult(permissions: Array<out String>) {
+        if (CallerNotifier.canPost(this)) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Manifest.permission.POST_NOTIFICATIONS !in permissions) {
+            // Питахме само за контактите, а известията са спрени от настройките.
+            openNotificationSettings()
+            return
+        }
+        val dialogSkipped = SystemClock.elapsedRealtime() - notifyAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        if (dialogSkipped) openNotificationSettings() else swShowCountry.isChecked = false
+    }
+
+    private fun openNotificationSettings() {
+        toast(getString(R.string.notify_manual))
+        tryStart(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(AndroidSettings.EXTRA_APP_PACKAGE, packageName)) ||
+            tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun refreshNotifyHint() {
+        notifyHint.visibility = if (swShowCountry.isChecked && !CallerNotifier.canPost(this)) View.VISIBLE else View.GONE
+    }
+
+    // --- Известия --------------------------------------------------------------------------
+
+    private fun chooseNotifyMode() {
+        val modes = NotifyMode.entries
+        val labels = arrayOf(getString(R.string.notify_off_choice), getString(R.string.notify_every), getString(R.string.notify_daily))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.setting_notify)
+            .setSingleChoiceItems(labels, modes.indexOf(store.notifyMode)) { dialog, which ->
+                dialog.dismiss()
+                val mode = modes[which]
+                setNotifyMode(mode)
+                when (mode) {
+                    NotifyMode.OFF -> Unit
+                    NotifyMode.EVERY_CALL -> askBlockedNotifications()
+                    // Първо часът, после разрешението, за да не се появят два диалога един върху друг.
+                    NotifyMode.DAILY -> pickSummaryTime { askBlockedNotifications() }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun pickSummaryTime(then: () -> Unit) {
+        val minutes = store.summaryMinutes
+        TimePickerDialog(
+            this,
+            { _, hour, minute ->
+                store.summaryMinutes = hour * 60 + minute
+                Notifier.schedule(this)
+                refreshNotify()
+            },
+            minutes / 60,
+            minutes % 60,
+            DateFormat.is24HourFormat(this),
+        ).apply {
+            setTitle(R.string.notify_time_title)
+            // Отказ оставя досегашния час (по подразбиране 20:00), обобщението остава включено.
+            setOnDismissListener { then() }
+            show()
+        }
+    }
+
+    private fun setNotifyMode(mode: NotifyMode) {
+        store.notifyMode = mode
+        Notifier.schedule(this)
+        refreshNotify()
+    }
+
+    /**
+     * На Android 13+ иска разрешение за известия, само когато потребителят ги включи. Ако разрешението
+     * е дадено, но известията са спрени от настройките (или на Android 10–12), отваря настройките им.
+     */
+    private fun askBlockedNotifications(fromHint: Boolean = false) {
+        if (Notifier.canPost(this)) return
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            blockedNotifyAskedAt = SystemClock.elapsedRealtime()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_BLOCKED_NOTIFY)
+        } else if (fromHint) {
+            openNotificationSettings()
+        }
+    }
+
+    private fun onBlockedNotifyResult() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Notifier.canPost(this)) return
+        // Като при контактите: след два отказа системата не показва диалога, тогава отваряме настройките.
+        // Ако потребителят е отказал сам, изключваме известията.
+        val dialogSkipped = SystemClock.elapsedRealtime() - blockedNotifyAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        if (dialogSkipped) {
+            openNotificationSettings()
+        } else if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            setNotifyMode(NotifyMode.OFF)
+        }
+    }
+
+    private fun refreshNotify() {
+        val mode = store.notifyMode
+        notifyValue.text = when (mode) {
+            NotifyMode.OFF -> getString(R.string.notify_off)
+            NotifyMode.EVERY_CALL -> getString(R.string.notify_every_desc)
+            NotifyMode.DAILY -> getString(R.string.notify_daily_desc, formatTime(store.summaryMinutes))
+        }
+        blockedNotifyHint.visibility = if (mode != NotifyMode.OFF && !Notifier.canPost(this)) View.VISIBLE else View.GONE
+    }
+
+    private fun formatTime(minutes: Int): String {
+        val c = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, minutes / 60)
+            set(Calendar.MINUTE, minutes % 60)
+        }
+        return DateFormat.getTimeFormat(this).format(c.time)
+    }
+
+    /**
+     * Известието отваря приложението на списъка с блокирани обаждания. Превъртаме, след като
+     * [showLog] го е попълнил (onResume винаги идва след това): иначе списъкът още е празен и
+     * картата може да не стига до горния край. От Recents системата пак подава първоначалния
+     * intent с extra-то, затова тогава не превъртаме.
+     */
+    private fun showLogIfAsked(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_SHOW_LOG, false) != true) return
+        intent.removeExtra(EXTRA_SHOW_LOG)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        scrollToLogPending = true
+    }
+
+    private fun scrollToLog() {
+        val scroll = findViewById<ScrollView>(R.id.scroll)
+        val card = findViewById<View>(R.id.logCard)
+        // Редовете току-що са добавени: превъртаме след следващото подреждане, когато височината е вярна.
+        scroll.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                scroll.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                scroll.smoothScrollTo(0, card.top)
+            }
+        })
+        scroll.requestLayout()
     }
 
     // --- Бял и черен списък ----------------------------------------------------------------
@@ -602,7 +823,7 @@ class MainActivity : Activity() {
         logBox.removeAllViews()
         for (e in entries.take(LOG_ROWS)) {
             val row = layoutInflater.inflate(R.layout.item_blocked, logBox, false)
-            val hidden = Store.isHidden(e.number)
+            val hidden = Texts.isHidden(e.number)
             val time = format.format(Date(e.time))
             row.findViewById<TextView>(R.id.number).text = if (hidden) getString(R.string.hidden_number) else e.number
             // При скрит номер причината е същата като заглавието, затова показваме само часа.
@@ -610,6 +831,10 @@ class MainActivity : Activity() {
             val pattern = if (hidden) null else NumberRules.listPattern(e.number, home)
             if (pattern != null) row.setOnClickListener { confirmAllow(pattern) }
             logBox.addView(row)
+        }
+        if (scrollToLogPending) {
+            scrollToLogPending = false
+            scrollToLog()
         }
     }
 
@@ -635,24 +860,9 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun reasonText(r: Reason, home: Country): String =
-        if (r == Reason.HOME) getString(R.string.reason_home, countryName(home)) else getString(reasonRes(r))
+    private fun reasonText(r: Reason, home: Country): String = Texts.reason(this, r, home)
 
-    private fun reasonRes(r: Reason): Int = when (r) {
-        Reason.FILTER_OFF -> R.string.reason_filter_off
-        Reason.HOME -> R.string.reason_home
-        Reason.LOCAL -> R.string.reason_local
-        Reason.HIDDEN_ALLOWED -> R.string.reason_hidden_allowed
-        Reason.HIDDEN -> R.string.reason_hidden
-        Reason.WHITELIST -> R.string.reason_whitelist
-        Reason.BLACKLIST -> R.string.reason_blacklist
-        Reason.FOREIGN_CONTACT -> R.string.reason_foreign_contact
-        Reason.FOREIGN -> R.string.reason_foreign
-        Reason.ERROR -> R.string.reason_error
-    }
-
-    private fun logReasonText(code: String, home: Country): String =
-        Reason.of(code)?.let { reasonText(it, home) } ?: code
+    private fun logReasonText(code: String, home: Country): String = Texts.logReason(this, code, home)
 
     // --- Език, запис, помощни --------------------------------------------------------------
 
@@ -711,13 +921,19 @@ class MainActivity : Activity() {
 
     private fun px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
 
-    private companion object {
-        const val REQ_ROLE = 1
-        const val REQ_CONTACTS = 2
-        const val LOG_ROWS = 50
-        const val ROLE_DIALOG_SKIPPED_MS = 500L
-        const val PERMISSION_DIALOG_SKIPPED_MS = 500L
-        const val TOP_ROWS = 5
-        const val STATE_STATS_DAYS = "stats_days"
+    companion object {
+        /** С този extra известията отварят екрана на списъка с блокирани обаждания. */
+        const val EXTRA_SHOW_LOG = "show_log"
+        private const val REQ_ROLE = 1
+        private const val REQ_CONTACTS = 2
+        /** Известия за "Показвай държавата на обаждащия се". */
+        private const val REQ_NOTIFY = 3
+        /** Известия за блокираните обаждания. */
+        private const val REQ_BLOCKED_NOTIFY = 4
+        private const val LOG_ROWS = 50
+        private const val ROLE_DIALOG_SKIPPED_MS = 500L
+        private const val PERMISSION_DIALOG_SKIPPED_MS = 500L
+        private const val TOP_ROWS = 5
+        private const val STATE_STATS_DAYS = "stats_days"
     }
 }

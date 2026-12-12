@@ -20,6 +20,8 @@ class CallGuardService : CallScreeningService() {
             respond(details, allow = true)
             return
         }
+        // Не знаем кога е свършило предишното обаждане, затова неговото известие се маха тук.
+        CallerNotifier.cancel(this)
 
         // При SIP/IMS обаждане адресът е "номер@домейн;параметри": остава само номерът.
         val number = if (details.handlePresentation == TelecomManager.PRESENTATION_ALLOWED) {
@@ -32,23 +34,47 @@ class CallGuardService : CallScreeningService() {
         // Изключение тук не бива да убие процеса: на обаждането винаги се отговаря.
         Thread {
             var home = Countries.DEFAULT
+            var settings: Settings? = null
+            var checked = false
+            var isContact = false
             val verdict = try {
                 val store = Store(this)
-                val settings = store.settings
-                home = settings.home
-                val isContact = NumberRules.needsContactCheck(number, settings) && Contacts.contains(this, number!!)
-                NumberRules.decide(number, isContact, settings, store.lists())
+                val s = store.settings
+                settings = s
+                home = s.home
+                checked = NumberRules.needsContactCheck(number, s)
+                isContact = checked && Contacts.contains(this, number!!)
+                NumberRules.decide(number, isContact, s, store.lists())
             } catch (e: Exception) {
                 Log.w(TAG, "screening failed, letting the call through", e)
                 Verdict(true, NumberRules.origin(number, home), Reason.ERROR)
             }
             main.post { respond(details, verdict.allow) }
+            // Обаждането вече е пуснато: търсенето в контактите само заради известието не го бави.
+            settings?.let { s ->
+                try {
+                    val notice = NumberRules.callerNotice(number, false, verdict, s)
+                    val contact = notice != null && (if (checked) isContact else Contacts.contains(this, number!!))
+                    if (notice != null && !contact && CallerNotifier.canPost(this)) {
+                        CallerNotifier.show(this, number?.trim().orEmpty(), notice)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "could not show the caller's country", e)
+                }
+            }
             if (!verdict.allow) {
                 try {
                     // Причината се пази като код, а скритият номер като "", за да се показват на избрания език.
                     Store(this).addBlocked(number?.trim().orEmpty(), verdict.reason.name)
                 } catch (e: Exception) {
                     Log.w(TAG, "could not write the blocked-calls log", e)
+                }
+                try {
+                    if (Store(this).notifyMode == NotifyMode.EVERY_CALL) {
+                        Notifier.blockedCall(this, number?.trim().orEmpty(), verdict.reason.name, home)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "could not show the blocked-call notification", e)
                 }
             }
             Log.i(TAG, "${verdict.origin} -> ${if (verdict.allow) "пуснат" else "отхвърлен"} (${verdict.reason})")
