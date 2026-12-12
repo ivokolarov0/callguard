@@ -336,6 +336,39 @@
                 android:textSize="13sp" />
 
             <LinearLayout
+                android:id="@+id/rowBlockAction"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_block_action" />
+
+                    <TextView
+                        android:id="@+id/blockActionValue"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="no"
+                    android:text="@string/change"
+                    android:textColor="@color/primary" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/rowNotify"
                 style="@style/SwitchRow">
 

@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private lateinit var swShowCountry: Switch
     private lateinit var notifyHint: TextView
     private lateinit var notifyValue: TextView
+    private lateinit var blockActionValue: TextView
     private lateinit var blockedNotifyHint: TextView
     private lateinit var listInput: EditText
     private lateinit var allowedTitle: TextView
@@ -132,6 +133,7 @@ class MainActivity : Activity() {
         swShowCountry = findViewById(R.id.swShowCountry)
         notifyHint = findViewById(R.id.notifyHint)
         notifyValue = findViewById(R.id.notifyValue)
+        blockActionValue = findViewById(R.id.blockActionValue)
         blockedNotifyHint = findViewById(R.id.blockedNotifyHint)
         listInput = findViewById(R.id.listInput)
         allowedTitle = findViewById(R.id.allowedTitle)
@@ -193,6 +195,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.rowShowCountry).setOnClickListener { swShowCountry.toggle() }
         contactsHint.setOnClickListener { askContacts(hintSwitch()) }
         notifyHint.setOnClickListener { askNotifications() }
+        findViewById<View>(R.id.rowBlockAction).setOnClickListener { chooseBlockAction() }
         findViewById<View>(R.id.rowNotify).setOnClickListener { chooseNotifyMode() }
         blockedNotifyHint.setOnClickListener { askBlockedNotifications(fromHint = true) }
 
@@ -232,6 +235,7 @@ class MainActivity : Activity() {
         refreshCountry()
         refreshContactsHint()
         refreshNotifyHint()
+        refreshBlockAction()
         refreshNotify()
         refreshLists()
         refreshLog()
@@ -523,6 +527,34 @@ class MainActivity : Activity() {
 
     private fun refreshNotifyHint() {
         notifyHint.visibility = if (swShowCountry.isChecked && !CallerNotifier.canPost(this)) View.VISIBLE else View.GONE
+    }
+
+    // --- Какво става с блокираното обаждане ------------------------------------------------
+
+    private fun chooseBlockAction() {
+        val actions = BlockAction.entries
+        val labels = actions.map {
+            when (it) {
+                BlockAction.REJECT -> getString(R.string.block_reject)
+                BlockAction.SILENCE -> getString(R.string.block_silence)
+            }
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.setting_block_action)
+            .setSingleChoiceItems(labels, actions.indexOf(store.blockAction)) { dialog, which ->
+                dialog.dismiss()
+                store.blockAction = actions[which]
+                refreshBlockAction()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun refreshBlockAction() {
+        blockActionValue.text = when (store.blockAction) {
+            BlockAction.REJECT -> getString(R.string.block_reject_desc)
+            BlockAction.SILENCE -> getString(R.string.block_silence_desc)
+        }
     }
 
     // --- Известия --------------------------------------------------------------------------

@@ -34,8 +34,13 @@
     <string name="notice_title">Обаждане от %s</string>
     <string name="notice_allowed">В списъка с разрешени</string>
     <string name="notice_not_listed">Не е в списъка с разрешени</string>
+    <string name="setting_block_action">Когато обаждане е блокирано</string>
+    <string name="block_reject">Отхвърли</string>
+    <string name="block_reject_desc">Затваря. Обаждащият се обикновено чува „заето“</string>
+    <string name="block_silence">Заглуши</string>
+    <string name="block_silence_desc">Не звъни. Обаждането остава на екрана и още можеш да го вдигнеш. Ако не го вдигнеш, остава като пропуснато</string>
     <string name="setting_notify">Известявай ме за блокираните</string>
-    <string name="notify_off">Изключено. Обажданията се блокират тихо</string>
+    <string name="notify_off">Изключено. Без известия от CallGuard</string>
     <string name="notify_every">При всяко обаждане</string>
     <string name="notify_every_desc">Тихо известие за всяко блокирано обаждане</string>
     <string name="notify_daily">Дневно обобщение</string>
@@ -122,6 +127,7 @@
     <string name="channel_calls">Блокирани обаждания</string>
     <string name="channel_summary">Дневно обобщение</string>
     <string name="notify_call_title">Блокиран: %s</string>
+    <string name="notify_call_title_silenced">Заглушен: %s</string>
     <string name="notify_allow">Пускай този номер</string>
     <string name="notify_summary_text">От %s. Натисни, за да ги видиш.</string>
 </resources>

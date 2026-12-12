@@ -50,7 +50,8 @@ object Notifier {
     }
 
     /** Известие за едно блокирано обаждане, с бутон "Пускай този номер", ако номерът не е скрит. */
-    fun blockedCall(context: Context, number: String, reason: String, home: Country) {
+    /** При [BlockAction.SILENCE] обаждането още звъни тихо и може да се вдигне, затова пише "Заглушен". */
+    fun blockedCall(context: Context, number: String, reason: String, home: Country, action: BlockAction) {
         if (!canPost(context)) return
         val ctx = Lang.wrap(context)
         createChannels(ctx)
@@ -60,7 +61,15 @@ object Notifier {
         val builder = Notification.Builder(ctx, CH_CALLS)
             .setSmallIcon(R.drawable.ic_shield_check)
             .setColor(ctx.getColor(R.color.primary))
-            .setContentTitle(ctx.getString(R.string.notify_call_title, if (hidden) ctx.getString(R.string.hidden_number) else number))
+            .setContentTitle(
+                ctx.getString(
+                    when (action) {
+                        BlockAction.REJECT -> R.string.notify_call_title
+                        BlockAction.SILENCE -> R.string.notify_call_title_silenced
+                    },
+                    if (hidden) ctx.getString(R.string.hidden_number) else number,
+                ),
+            )
             .setContentText(Texts.logReason(ctx, reason, home))
             .setCategory(Notification.CATEGORY_STATUS)
             .setShowWhen(true)
