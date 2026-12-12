@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var statusTitle: TextView
     private lateinit var statusText: TextView
     private lateinit var enableButton: Button
+    private lateinit var pauseButton: Button
     private lateinit var blockedCount: TextView
     private lateinit var countryValue: TextView
     private lateinit var enabledDesc: TextView
@@ -102,6 +103,9 @@ class MainActivity : Activity() {
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var recentListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var listsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var pauseListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    /** Паузата за час свършва сама, без запис в настройките: тогава картата се опреснява оттук. */
+    private val pauseEnded = Runnable { onPauseChanged() }
     private val dateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = showStats()
     }
@@ -129,6 +133,7 @@ class MainActivity : Activity() {
         statusTitle = findViewById(R.id.statusTitle)
         statusText = findViewById(R.id.statusText)
         enableButton = findViewById(R.id.enableButton)
+        pauseButton = findViewById(R.id.pauseButton)
         blockedCount = findViewById(R.id.blockedCount)
         countryValue = findViewById(R.id.countryValue)
         enabledDesc = findViewById(R.id.enabledDesc)
@@ -210,7 +215,9 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.rowNotify).setOnClickListener { chooseNotifyMode() }
         blockedNotifyHint.setOnClickListener { askBlockedNotifications(fromHint = true) }
 
-        enableButton.setOnClickListener { requestRole() }
+        // Без ролята бутонът я иска, а с нея (тогава се вижда само при пауза) включва защитата отново.
+        enableButton.setOnClickListener { if (hasRole()) Protection.resume(this) else requestRole() }
+        pauseButton.setOnClickListener { choosePause() }
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
         findViewById<View>(R.id.addBlock).setOnClickListener { addToList(white = false) }
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
@@ -255,6 +262,9 @@ class MainActivity : Activity() {
         logListener = store.onLogChanged { refreshLog() }
         recentListener = store.onRecentChanged { refreshRecent() }
         listsListener = store.onListsChanged { refreshLists() }
+        pauseListener = store.onPauseChanged { onPauseChanged() }
+        // Ролята може да е дадена или отнета от настройките на телефона: плочката и уиджетът я показват.
+        Protection.changed(this)
         // Алармата се губи при принудително спиране на приложението: насрочваме я наново при всяко отваряне.
         Notifier.schedule(this)
         // В полунощ (или при смяна на часа) графиката трябва да се премести с един ден.
@@ -280,6 +290,9 @@ class MainActivity : Activity() {
         recentListener = null
         listsListener?.let { store.removeListener(it) }
         listsListener = null
+        pauseListener?.let { store.removeListener(it) }
+        pauseListener = null
+        statusCard.removeCallbacks(pauseEnded)
         unregisterReceiver(dateReceiver)
     }
 
@@ -292,6 +305,9 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_ROLE) {
+            // Потребителят е натиснал "Включи защитата": стара пауза отпреди загубата на ролята не
+            // бива да я държи изключена. resume() опреснява и плочката, и уиджета.
+            if (hasRole() && store.pausedUntil != 0L) Protection.resume(this) else Protection.changed(this)
             refreshStatus()
             // След два отказа системата не показва диалога и връща отказ веднага. Само тогава
             // пращаме потребителя в настройките; ако е натиснал "Отказ" сам, оставаме тук.
@@ -339,7 +355,7 @@ class MainActivity : Activity() {
 
     private fun roleManager() = getSystemService(RoleManager::class.java)
 
-    private fun hasRole(): Boolean = roleManager()?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+    private fun hasRole(): Boolean = Protection.hasRole(this)
 
     private fun requestRole() {
         val rm = roleManager()
@@ -354,7 +370,9 @@ class MainActivity : Activity() {
 
     private fun refreshStatus() {
         // Защитата работи, щом CallGuard има ролята: списъците и скритите номера не зависят от филтъра по държава.
-        val on = hasRole()
+        val role = hasRole()
+        val until = if (role) store.pausedUntil else 0L
+        val on = role && until == 0L
         val fg = getColor(if (on) R.color.on_primary_container else R.color.on_warning_container)
         statusCard.setBackgroundResource(if (on) R.drawable.bg_status_on else R.drawable.bg_status_off)
         statusIcon.setImageResource(if (on) R.drawable.ic_shield_check else R.drawable.ic_shield_alert)
@@ -362,9 +380,45 @@ class MainActivity : Activity() {
         statusTitle.setTextColor(fg)
         statusText.setTextColor(fg)
         blockedCount.setTextColor(fg)
-        statusTitle.setText(if (on) R.string.status_on_title else R.string.status_off_title)
-        statusText.setText(if (on) R.string.status_on_text else R.string.status_off_text)
+        statusTitle.setText(
+            when {
+                !role -> R.string.status_off_title
+                on -> R.string.status_on_title
+                else -> R.string.status_paused_title
+            },
+        )
+        statusText.text = when {
+            !role -> getString(R.string.status_off_text)
+            on -> getString(R.string.status_on_text)
+            until == Protection.FOREVER -> getString(R.string.status_paused_text)
+            else -> getString(R.string.status_paused_until, Protection.time(this, until))
+        }
+        enableButton.setText(if (role) R.string.resume else R.string.enable)
         enableButton.visibility = if (on) View.GONE else View.VISIBLE
+        pauseButton.visibility = if (on) View.VISIBLE else View.GONE
+        statusCard.removeCallbacks(pauseEnded)
+        if (until != 0L && until != Protection.FOREVER) {
+            statusCard.postDelayed(pauseEnded, (until - System.currentTimeMillis()).coerceAtLeast(0) + 500)
+        }
+    }
+
+    /** Пауза или включване отвън (плочката, уиджетът) или краят на паузата: от нея зависи и "Провери номер". */
+    private fun onPauseChanged() {
+        refreshStatus()
+        checkResult.visibility = View.GONE
+    }
+
+    private fun choosePause() {
+        val labels = arrayOf(getString(R.string.pause_hour), getString(R.string.pause_forever))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.pause_title)
+            .setItems(labels) { _, which ->
+                val until = if (which == 0) System.currentTimeMillis() + Protection.QUICK_PAUSE_MS else Protection.FOREVER
+                // Екранът се опреснява от слушателя на паузата (onResume), както при "Включи отново".
+                Protection.pause(this, until)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     // --- Настройки -------------------------------------------------------------------------
@@ -967,7 +1021,10 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.stats_reset_title)
             .setMessage(R.string.stats_reset_text)
-            .setPositiveButton(R.string.stats_reset) { _, _ -> io.execute { store.resetStats() } }
+            .setPositiveButton(R.string.stats_reset) { _, _ -> io.execute {
+                store.resetStats()
+                ProtectionWidget.update(this)
+            } }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }

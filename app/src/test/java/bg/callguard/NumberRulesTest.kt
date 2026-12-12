@@ -324,6 +324,34 @@ class NumberRulesTest {
         assertFalse(recent("1888"))
     }
 
+    @Test fun pauseLetsEveryCallThroughWithoutLookingAtContacts() {
+        val paused = defaults.copy(paused = true, allowHidden = false, onlyContacts = true)
+        val lists = NumberLists(black = setOf("+359888123456", "+44*"))
+        for (number in listOf("+359888123456", "+447700900123", "+12025550123", null, "")) {
+            val v = NumberRules.decide(number, false, paused, lists)
+            assertTrue(v.allow)
+            assertEquals(Reason.PAUSED, v.reason)
+            assertFalse(NumberRules.needsContactCheck(number, paused, lists))
+        }
+        // Обажданията по време на паузата влизат в "Последни обаждания", за да се блокират оттам,
+        // но не и номерата, които вече са в списък.
+        fun recent(number: String?) = NumberRules.isRecentCall(number, NumberRules.decide(number, false, paused, lists), bg, lists)
+        assertTrue(recent("+12025550123"))
+        assertFalse(recent("+447700900123"))
+        assertFalse(recent("+359888123456"))
+        assertFalse(recent(null))
+        assertFalse(recent("112"))
+    }
+
+    @Test fun pauseKeepsTheAllowedListAsTheReason() {
+        val paused = defaults.copy(paused = true, showCountry = true)
+        val lists = NumberLists(white = setOf("+447700900123"))
+        val v = NumberRules.decide("+447700900123", false, paused, lists)
+        assertTrue(v.allow)
+        assertEquals(Reason.WHITELIST, v.reason)
+        assertEquals(true, NumberRules.callerNotice("+447700900123", false, v, paused)?.allowedList)
+    }
+
     @Test fun isListedMatchesExactNumbersAndPrefixesInEitherList() {
         val lists = NumberLists(white = setOf("+359888123456"), black = setOf("+44*"))
         assertTrue(NumberRules.isListed("0888123456", bg, lists))

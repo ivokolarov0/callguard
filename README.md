@@ -46,6 +46,7 @@ The rules are checked top to bottom, and the first one that matches wins.
 
 | Number | Decision |
 | --- | --- |
+| Any number, while protection is paused | Allow (see [Pause](#pause-quick-settings-tile-and-widget)) |
 | Hidden, private or unknown number | Depends on a setting (allowed by default; turn it off to block them) |
 | On your allowed list | Allow, from any country |
 | On your blocked list | Reject, from any country, your own country and contacts included |
@@ -109,6 +110,25 @@ choose what that does:
 Either way the call is added to CallGuard's blocked calls list and counted in the statistics as
 soon as it comes in. A silenced call stays there even if you answer it, because CallGuard can't
 see what happens to a call after it decides.
+
+### Pause, Quick Settings tile and widget
+
+Tap Pause on the main screen to let every call ring for 1 hour, or until you turn protection back
+on. While it's paused, nothing is blocked, not even numbers on your blocked list or hidden numbers.
+CallGuard stays your caller ID & spam app, so your settings and lists are all still there when the
+pause ends. Calls that ring during a pause show up under "Recent calls", so you can still block a
+number from there.
+
+You don't have to open the app for this:
+
+- **Quick Settings tile**: edit your Quick Settings and add the CallGuard tile. It shows whether
+  protection is on, and a tap pauses it for 1 hour or turns it back on. On a locked phone you have to
+  unlock first. Long-press the tile to open the app.
+- **Home screen widget**: add the CallGuard widget from your launcher's widget list. It shows whether
+  protection is on and how many calls were blocked today, with a button to pause it for 1 hour or
+  turn it back on.
+
+The tile, the widget and the app always show the same state. A 1-hour pause ends by itself.
 
 ### Notifications
 

@@ -5,6 +5,30 @@
     <string name="status_off_title">Защитата е изключена</string>
     <string name="status_off_text">Задай CallGuard като приложение за идентифициране на обаждания и спам, за да започне да блокира.</string>
     <string name="enable">Включи защитата</string>
+    <string name="status_paused_title">Защитата е на пауза</string>
+    <string name="status_paused_until">Всяко обаждане звъни до %s, и номерата от списъка с блокирани.</string>
+    <string name="status_paused_text">Всяко обаждане звъни, докато не включиш защитата отново, и номерата от списъка с блокирани.</string>
+    <string name="pause">Пауза</string>
+    <string name="resume">Включи защитата отново</string>
+    <string name="pause_title">Пауза на защитата</string>
+    <string name="pause_hour">За 1 час</string>
+    <string name="pause_forever">Докато не я включа отново</string>
+
+    <string name="tile_on">Включена</string>
+    <string name="tile_paused">На пауза</string>
+    <string name="tile_paused_until">Пауза до %s</string>
+    <string name="tile_not_set_up">Не е настроена</string>
+    <string name="widget_description">Пауза на блокирането за час и колко обаждания са блокирани днес</string>
+    <string name="widget_paused_until">До %1$s · %2$s</string>
+    <string name="widget_paused">Докато не я включиш · %s</string>
+    <string name="widget_not_set_up">Докосни, за да настроиш CallGuard</string>
+    <string name="widget_resume">Включи</string>
+    <string name="widget_set_up">Настрой</string>
+    <string name="widget_preview_detail">3 блокирани днес</string>
+    <plurals name="blocked_today">
+        <item quantity="one">%d блокирано днес</item>
+        <item quantity="other">%d блокирани днес</item>
+    </plurals>
     <plurals name="blocked_count">
         <item quantity="one">%d блокирано обаждане</item>
         <item quantity="other">%d блокирани обаждания</item>
@@ -132,6 +156,7 @@
     <string name="reason_foreign">Чужд номер</string>
     <string name="reason_not_contact">Не е в контактите</string>
     <string name="reason_error">Грешка при проверката, обаждането е пуснато</string>
+    <string name="reason_paused">Защитата е на пауза</string>
 
     <string name="channel_calls">Блокирани обаждания</string>
     <string name="channel_summary">Дневно обобщение</string>

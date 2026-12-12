@@ -232,14 +232,22 @@ object Notifier {
         }
     }
 
-    /** След рестарт, обновяване или смяна на часа алармите се губят или изместват: насрочваме наново. */
+    /**
+     * След рестарт, обновяване или смяна на часа алармите се губят или изместват: насрочваме наново.
+     * Това важи и за алармата на уиджета, а с часа може да се смени и денят на "блокирани днес".
+     */
     class RescheduleReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_BOOT_COMPLETED,
                 Intent.ACTION_MY_PACKAGE_REPLACED,
                 Intent.ACTION_TIME_CHANGED,
-                Intent.ACTION_TIMEZONE_CHANGED -> schedule(context)
+                Intent.ACTION_TIMEZONE_CHANGED -> {
+                    schedule(context)
+                    ProtectionWidget.update(context)
+                    val pending = goAsync()
+                    ProtectionWidget.whenDone { pending.finish() }
+                }
             }
         }
     }

@@ -8,6 +8,30 @@
     <string name="status_off_title">Protection is off</string>
     <string name="status_off_text">Set CallGuard as your caller ID &amp; spam app to start blocking calls.</string>
     <string name="enable">Turn on protection</string>
+    <string name="status_paused_title">Protection is paused</string>
+    <string name="status_paused_until">Every call rings until %s, numbers on your blocked list too.</string>
+    <string name="status_paused_text">Every call rings until you turn protection back on, numbers on your blocked list too.</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume protection</string>
+    <string name="pause_title">Pause protection</string>
+    <string name="pause_hour">For 1 hour</string>
+    <string name="pause_forever">Until I turn it back on</string>
+
+    <string name="tile_on">On</string>
+    <string name="tile_paused">Paused</string>
+    <string name="tile_paused_until">Paused until %s</string>
+    <string name="tile_not_set_up">Not set up</string>
+    <string name="widget_description">Pause call blocking for an hour and see how many calls were blocked today</string>
+    <string name="widget_paused_until">Until %1$s · %2$s</string>
+    <string name="widget_paused">Until you resume it · %s</string>
+    <string name="widget_not_set_up">Tap to set up CallGuard</string>
+    <string name="widget_resume">Resume</string>
+    <string name="widget_set_up">Set up</string>
+    <string name="widget_preview_detail">3 blocked today</string>
+    <plurals name="blocked_today">
+        <item quantity="one">%d blocked today</item>
+        <item quantity="other">%d blocked today</item>
+    </plurals>
     <plurals name="blocked_count">
         <item quantity="one">%d call blocked</item>
         <item quantity="other">%d calls blocked</item>
@@ -137,6 +161,7 @@
     <string name="reason_foreign">Foreign number</string>
     <string name="reason_not_contact">Not in your contacts</string>
     <string name="reason_error">Check failed, call allowed</string>
+    <string name="reason_paused">Protection paused</string>
 
     <string name="channel_calls">Blocked calls</string>
     <string name="channel_summary">Daily summary</string>

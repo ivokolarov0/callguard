@@ -36,6 +36,7 @@ class Store(context: Context) {
             home = home(),
             showCountry = prefs.getBoolean(K_SHOW_COUNTRY, false),
             onlyContacts = prefs.getBoolean(K_ONLY_CONTACTS, false),
+            paused = pausedUntil != 0L,
         )
         set(value) {
             prefs.edit()
@@ -92,6 +93,39 @@ class Store(context: Context) {
     var blockAction: BlockAction
         get() = BlockAction.entries.firstOrNull { it.name == prefs.getString(K_BLOCK_ACTION, null) } ?: BlockAction.REJECT
         set(value) = prefs.edit().putString(K_BLOCK_ACTION, value.name).apply()
+
+    /**
+     * До кога е на пауза защитата ([Protection]): 0 = не е, [Protection.FOREVER] = докато не се
+     * включи наново. Изтеклата пауза се чете като 0, затова за края ѝ не трябва аларма.
+     *
+     * Краят е по часовника на телефона. Ако часовникът се върне назад, паузата би се удължила, затова
+     * се скъсява до [Protection.MAX_TIMED_PAUSE_MS] от сега: по-дълга пауза с край не се задава.
+     */
+    var pausedUntil: Long
+        get() = synchronized(LOCK) {
+            val now = System.currentTimeMillis()
+            val until = prefs.getLong(K_PAUSED_UNTIL, 0)
+            when {
+                until <= now -> 0
+                until != Protection.FOREVER && until > now + Protection.MAX_TIMED_PAUSE_MS -> {
+                    val clamped = now + Protection.MAX_TIMED_PAUSE_MS
+                    prefs.edit().putLong(K_PAUSED_UNTIL, clamped).apply()
+                    clamped
+                }
+                else -> until
+            }
+        }
+        set(value) = prefs.edit().putLong(K_PAUSED_UNTIL, value).apply()
+
+    /** Отвореният екран следи паузата: плочката в бързите настройки я сменя и над него. */
+    fun onPauseChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_PAUSED_UNTIL) listener() }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        return l
+    }
+
+    /** Блокираните днес, по статистиката: нулира се с нея ([resetStats]), но не и с [clear]. */
+    fun blockedToday(): Int = stats().days[day(System.currentTimeMillis())] ?: 0
 
     /** Часът на дневното обобщение, в минути от полунощ (местно време). */
     var summaryMinutes: Int
@@ -306,6 +340,7 @@ class Store(context: Context) {
         private const val K_BLACK = "blacklist"
         private const val K_NOTIFY = "notify_mode"
         private const val K_BLOCK_ACTION = "block_action"
+        private const val K_PAUSED_UNTIL = "paused_until"
         private const val K_SUMMARY_TIME = "summary_minutes"
         private const val K_SUMMARY_BASE = "summary_base_total"
         private const val K_SUMMARY_SINCE = "summary_since"
