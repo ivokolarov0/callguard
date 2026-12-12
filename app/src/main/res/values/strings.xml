@@ -24,6 +24,16 @@
     <string name="setting_hidden">Allow hidden numbers</string>
     <string name="setting_hidden_desc">Private and unknown callers. Turn off to block them</string>
     <string name="contacts_denied">CallGuard can\'t read your contacts, so foreign contacts are blocked too. Tap to allow access.</string>
+    <string name="setting_notify">Notify me about blocked calls</string>
+    <string name="notify_off">Off. Calls are blocked quietly</string>
+    <string name="notify_every">Every call</string>
+    <string name="notify_every_desc">A quiet notification for every blocked call</string>
+    <string name="notify_daily">Daily summary</string>
+    <string name="notify_daily_desc">A summary every day at %s, if calls were blocked</string>
+    <string name="notify_off_choice">Off</string>
+    <string name="notify_time_title">Summary time</string>
+    <string name="notifications_denied">Notifications are off for CallGuard, so you won\'t see them. Tap to turn them on.</string>
+    <string name="notifications_manual">Turn on notifications for CallGuard</string>
 
     <string name="lists_title">Your lists</string>
     <string name="lists_desc">Allowed numbers always ring and blocked numbers never do, from any country. End with * to match a prefix, like +44* or 0700*.</string>
@@ -83,4 +93,10 @@
     <string name="reason_foreign_contact">Foreign number in your contacts</string>
     <string name="reason_foreign">Foreign number</string>
     <string name="reason_error">Check failed, call allowed</string>
+
+    <string name="channel_calls">Blocked calls</string>
+    <string name="channel_summary">Daily summary</string>
+    <string name="notify_call_title">Blocked: %s</string>
+    <string name="notify_allow">Allow this number</string>
+    <string name="notify_summary_text">Since %s. Tap to see them.</string>
 </resources>

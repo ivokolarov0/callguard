@@ -80,15 +80,31 @@ You add entries yourself in the app, under "Your lists". An entry is either one 
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
 
-Rejected calls don't ring, don't show a notification, and are added to a list in the app
-(the last 200).
+Rejected calls don't ring and are added to a list in the app (the last 200). By default they don't
+show a notification either.
+
+### Notifications
+
+Under Settings › Notify me about blocked calls you can choose:
+
+- **Off** (default): calls are blocked quietly.
+- **Every call**: a silent notification with the number and the reason, and an "Allow this number"
+  button that adds it to your allowed list.
+- **Daily summary**: one silent notification a day at a time you pick (20:00 by default), such as
+  "3 calls blocked · Since 11 Dec, 20:00". Tap it to open the blocked calls list. If nothing was
+  blocked since the last summary, there's no notification. The time is approximate: to save battery,
+  Android may deliver it up to 15 minutes late, or later if the phone has been idle for a long time.
+  If the phone was off at that time, the summary comes as soon as the phone is on again.
 
 ## Requirements
 
 - Android 10+ (minSdk 29)
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
-- The only permission is `READ_CONTACTS`, used for the contacts exception. It's optional: the app
-  asks for it only when you turn on "Allow foreign contacts"
+- Permissions:
+  - `READ_CONTACTS`, for the contacts exception. It's optional: the app asks for it only when you
+    turn on "Allow foreign contacts".
+  - `POST_NOTIFICATIONS` (Android 13+), asked for only when you turn on notifications.
+  - `RECEIVE_BOOT_COMPLETED`, to schedule the daily summary again after the phone restarts.
 
 ## Build
 

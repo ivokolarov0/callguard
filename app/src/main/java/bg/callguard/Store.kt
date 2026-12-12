@@ -1,5 +1,6 @@
 package bg.callguard
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.telephony.TelephonyManager
@@ -59,6 +60,46 @@ class Store(context: Context) {
         return candidates.firstNotNullOfOrNull { Countries.byIso(it) } ?: Countries.DEFAULT
     }
 
+    /** Известия за блокираните обаждания. По подразбиране няма: тихото блокиране е идеята на приложението. */
+    var notifyMode: NotifyMode
+        get() = NotifyMode.entries.firstOrNull { it.name == prefs.getString(K_NOTIFY, null) } ?: NotifyMode.OFF
+        set(value) = synchronized(LOCK) {
+            val edit = prefs.edit().putString(K_NOTIFY, value.name)
+            // Първото обобщение брои само обажданията след включването, не всички досега.
+            if (value == NotifyMode.DAILY && notifyMode != NotifyMode.DAILY) {
+                edit.putLong(K_SUMMARY_BASE, totalBlocked())
+                    .putLong(K_SUMMARY_SINCE, System.currentTimeMillis())
+                    .remove(K_SUMMARY_NEXT)
+            }
+            edit.apply()
+        }
+
+    /** Часът на дневното обобщение, в минути от полунощ (местно време). */
+    var summaryMinutes: Int
+        get() = prefs.getInt(K_SUMMARY_TIME, DEFAULT_SUMMARY_MINUTES).coerceIn(0, 24 * 60 - 1)
+        set(value) = prefs.edit().putInt(K_SUMMARY_TIME, value).remove(K_SUMMARY_NEXT).apply()
+
+    /** Кога е насрочена следващата аларма за обобщението (0 = не е). Пази се, за да не се отлага без нужда. */
+    var summaryNext: Long
+        get() = prefs.getLong(K_SUMMARY_NEXT, 0)
+        set(value) = prefs.edit().putLong(K_SUMMARY_NEXT, value).apply()
+
+    data class Summary(val count: Long, val since: Long)
+
+    /**
+     * Колко обаждания са блокирани от последното обобщение (или от включването му) насам и от кога;
+     * после броенето започва отначало. Брои се по общия брояч, затова не зависи от изчистването на лога.
+     * С commit(): вика се от фонова нишка, а процесът може да бъде спрян веднага след това.
+     */
+    @SuppressLint("ApplySharedPref")
+    fun takeSummary(now: Long = System.currentTimeMillis()): Summary = synchronized(LOCK) {
+        val total = totalBlocked()
+        val base = prefs.getLong(K_SUMMARY_BASE, total)
+        val since = prefs.getLong(K_SUMMARY_SINCE, 0)
+        prefs.edit().putLong(K_SUMMARY_BASE, total).putLong(K_SUMMARY_SINCE, now).commit()
+        Summary((total - base).coerceAtLeast(0), since)
+    }
+
     fun lists(): NumberLists = NumberLists(
         white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
         black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
@@ -91,7 +132,10 @@ class Store(context: Context) {
     }
 
     /** Колко обаждания са блокирани общо. Не се ограничава до [MAX] и не се нулира от [clear]. */
-    fun totalBlocked(): Long = synchronized(LOCK) { totalOr(read().size) }
+    fun totalBlocked(): Long = synchronized(LOCK) {
+        // Лога четем само при версии без брояч, иначе стига стойността в настройките.
+        if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else read().size.toLong()
+    }
 
     /** Версиите до 1.2 нямат брояч: тогава започваме от броя записи в лога. */
     private fun totalOr(logSize: Int): Long =
@@ -100,6 +144,13 @@ class Store(context: Context) {
     /** Отворения екран се абонира тук, за да опресни списъка, щом се появи нов запис. */
     fun onLogChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_LOG_VERSION) listener() }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        return l
+    }
+
+    /** Списъците може да се сменят и извън екрана: от бутона "Пускай този номер" в известие. */
+    fun onListsChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
@@ -141,5 +192,13 @@ class Store(context: Context) {
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
+        private const val K_NOTIFY = "notify_mode"
+        private const val K_SUMMARY_TIME = "summary_minutes"
+        private const val K_SUMMARY_BASE = "summary_base_total"
+        private const val K_SUMMARY_SINCE = "summary_since"
+        private const val K_SUMMARY_NEXT = "summary_next"
+        const val DEFAULT_SUMMARY_MINUTES = 20 * 60
     }
 }
+
+enum class NotifyMode { OFF, EVERY_CALL, DAILY }

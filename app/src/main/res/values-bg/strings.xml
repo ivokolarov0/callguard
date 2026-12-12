@@ -21,6 +21,16 @@
     <string name="setting_hidden">Пускай скрити номера</string>
     <string name="setting_hidden_desc">Private и Unknown. Изключи, за да ги блокираш</string>
     <string name="contacts_denied">CallGuard няма достъп до контактите, затова и чуждите контакти се блокират. Натисни, за да разрешиш.</string>
+    <string name="setting_notify">Известявай ме за блокираните</string>
+    <string name="notify_off">Изключено. Обажданията се блокират тихо</string>
+    <string name="notify_every">При всяко обаждане</string>
+    <string name="notify_every_desc">Тихо известие за всяко блокирано обаждане</string>
+    <string name="notify_daily">Дневно обобщение</string>
+    <string name="notify_daily_desc">Обобщение всеки ден в %s, ако има блокирани</string>
+    <string name="notify_off_choice">Изключено</string>
+    <string name="notify_time_title">Час на обобщението</string>
+    <string name="notifications_denied">Известията за CallGuard са спрени и няма да ги виждаш. Натисни, за да ги включиш.</string>
+    <string name="notifications_manual">Включи известията за CallGuard</string>
 
     <string name="lists_title">Твоите списъци</string>
     <string name="lists_desc">Разрешените номера винаги звънят, а блокираните никога, от която и държава да са. Сложи * накрая за префикс, напр. +44* или 0700*.</string>
@@ -78,4 +88,10 @@
     <string name="reason_foreign_contact">Чужд номер от контактите</string>
     <string name="reason_foreign">Чужд номер</string>
     <string name="reason_error">Грешка при проверката, обаждането е пуснато</string>
+
+    <string name="channel_calls">Блокирани обаждания</string>
+    <string name="channel_summary">Дневно обобщение</string>
+    <string name="notify_call_title">Блокиран: %s</string>
+    <string name="notify_allow">Пускай този номер</string>
+    <string name="notify_summary_text">От %s. Натисни, за да ги видиш.</string>
 </resources>

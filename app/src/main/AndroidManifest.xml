@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Единственото разрешение: за да пуска чужди номера, които са в контактите. -->
+    <!-- За да пуска чужди номера, които са в контактите. Иска се само при включване на настройката. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Известия за блокираните обаждания (Android 13+). Иска се само при включване на известията. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- За да насрочи наново дневното обобщение след рестарт. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
@@ -27,5 +31,20 @@
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".Notifier$NotifyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".Notifier$RescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
