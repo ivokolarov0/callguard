@@ -17,11 +17,9 @@ object Texts {
             context.getString(reasonRes(r))
         }
 
-    /** Записите до версия 1.1 пазят причината като български текст: превеждаме я към кода ѝ. */
-    fun logReason(context: Context, code: String, home: Country): String {
-        val reason = Reason.entries.firstOrNull { it.name == code } ?: LEGACY_REASONS[code]
-        return reason?.let { reason(context, it, home) } ?: code
-    }
+    /** Причината от лога, като код или (до версия 1.1) като български текст. */
+    fun logReason(context: Context, code: String, home: Country): String =
+        Reason.of(code)?.let { reason(context, it, home) } ?: code
 
     /** До версия 1.1 скритият номер се пазеше като текста "скрит номер". */
     fun isHidden(number: String): Boolean = number.isBlank() || number == LEGACY_HIDDEN
@@ -40,16 +38,4 @@ object Texts {
     }
 
     private const val LEGACY_HIDDEN = "скрит номер"
-    private val LEGACY_REASONS = mapOf(
-        "филтърът е изключен" to Reason.FILTER_OFF,
-        "български номер" to Reason.HOME,
-        "местен номер" to Reason.LOCAL,
-        "скрит номер, разрешен" to Reason.HIDDEN_ALLOWED,
-        "скрит номер" to Reason.HIDDEN,
-        "в белия списък" to Reason.WHITELIST,
-        "в черния списък" to Reason.BLACKLIST,
-        "чужд номер от контактите" to Reason.FOREIGN_CONTACT,
-        "чужд номер" to Reason.FOREIGN,
-        "грешка при проверката" to Reason.ERROR,
-    )
 }

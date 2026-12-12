@@ -66,13 +66,30 @@
     <string name="check_allow">Ще звъни</string>
     <string name="check_block">Ще бъде блокиран</string>
 
+    <string name="stats_title">Статистика</string>
+    <string name="stats_reset">Нулирай</string>
+    <string name="stats_empty">Статистиката ще се появи тук, щом бъде блокирано обаждане.</string>
+    <string name="stats_range_7">7 дни</string>
+    <string name="stats_range_30">30 дни</string>
+    <plurals name="stats_last_days">
+        <item quantity="one">%1$d блокирано за последните %2$d дни</item>
+        <item quantity="other">%1$d блокирани за последните %2$d дни</item>
+    </plurals>
+    <string name="stats_by_reason">По причина</string>
+    <string name="stats_top_countries">Най-чести държави</string>
+    <string name="stats_top_numbers">Най-чести номера</string>
+    <string name="stats_unknown_country">Неизвестна държава</string>
+    <string name="stats_since">Броене от %s</string>
+    <string name="stats_reset_title">Да нулирам статистиката?</string>
+    <string name="stats_reset_text">Числата тук започват отначало. Списъкът с блокираните обаждания и броячът остават.</string>
+
     <string name="log_title">Блокирани обаждания</string>
     <string name="log_clear">Изчисти</string>
     <string name="log_empty">Още няма блокирани обаждания</string>
     <string name="log_tap_hint">Натисни номер, за да го пускаш винаги.</string>
     <string name="log_more">Показани са последните %1$d от %2$d.</string>
     <string name="log_clear_title">Да изчистя блокираните обаждания?</string>
-    <string name="log_clear_text">Списъкът ще бъде изтрит. Броячът на блокираните остава.</string>
+    <string name="log_clear_text">Списъкът ще бъде изтрит. Броячът на блокираните и статистиката остават.</string>
     <string name="hidden_number">Скрит номер</string>
     <string name="log_allow_title">Винаги да пускам %s?</string>
     <string name="log_allow_text">Обажданията от този номер винаги ще звънят.</string>

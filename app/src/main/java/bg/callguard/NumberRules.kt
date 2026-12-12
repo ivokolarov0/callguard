@@ -31,7 +31,25 @@ data class NumberLists(
 
 /** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonText), за да се превежда. */
 enum class Reason {
-    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, ERROR,
+    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, ERROR;
+
+    companion object {
+        /** Причината от лога. Записите до версия 1.1 я пазят като български текст, а не като код. */
+        fun of(code: String): Reason? = entries.firstOrNull { it.name == code } ?: LEGACY[code]
+
+        private val LEGACY = mapOf(
+            "филтърът е изключен" to FILTER_OFF,
+            "български номер" to HOME,
+            "местен номер" to LOCAL,
+            "скрит номер, разрешен" to HIDDEN_ALLOWED,
+            "скрит номер" to HIDDEN,
+            "в белия списък" to WHITELIST,
+            "в черния списък" to BLACKLIST,
+            "чужд номер от контактите" to FOREIGN_CONTACT,
+            "чужд номер" to FOREIGN,
+            "грешка при проверката" to ERROR,
+        )
+    }
 }
 
 data class Verdict(val allow: Boolean, val origin: Origin, val reason: Reason)

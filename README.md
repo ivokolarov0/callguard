@@ -162,6 +162,10 @@ corner. It follows your phone's light or dark theme.
 
 Tap a number in the blocked calls list to add it to your allowed list.
 
+The Statistics section shows how many calls were blocked each day over the last 7 or 30 days, and
+the totals by reason, country and number. It's kept apart from the blocked calls list, which holds
+only the latest 200 calls, so clearing the list doesn't reset it. Reset it with its own button.
+
 ## Limitations
 
 - Doesn't cover WhatsApp, Viber or other VoIP calls.
