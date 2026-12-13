@@ -38,11 +38,114 @@ data class CallerNotice(val country: Country, val allowedList: Boolean)
 /**
  * Списъци, които потребителят попълва сам. Всеки запис е номер в каноничен вид ([NumberRules.canonical])
  * или префикс със `*` накрая (`+44*`, `+359700*`).
+ *
+ * [expires] пази края на временните записи (миг във времето, в ms): записът важи до него, без него.
+ * Запис без край в [expires] е постоянен. Един запис е най-много в единия списък, затова стига една таблица.
  */
 data class NumberLists(
     val white: Set<String> = emptySet(),
     val black: Set<String> = emptySet(),
-)
+    val expires: Map<String, Long> = emptyMap(),
+) {
+    fun isExpired(pattern: String, now: Long): Boolean = expires[pattern]?.let { it <= now } == true
+
+    /** Без изтеклите записи. Ако няма такива, връща същия обект. */
+    fun active(now: Long): NumberLists {
+        if (expires.values.none { it <= now }) return this
+        return NumberLists(
+            white = white.filterNotTo(HashSet()) { isExpired(it, now) },
+            black = black.filterNotTo(HashSet()) { isExpired(it, now) },
+            expires = expires.filterValues { it > now },
+        )
+    }
+
+    /**
+     * Добавя записа в единия списък и го маха от другия. [until] = 0: постоянен, иначе краят му.
+     * Повторното добавяне сменя края, т.е. временен запис може да стане постоянен и обратно.
+     */
+    fun with(white: Boolean, pattern: String, until: Long = 0): NumberLists {
+        val expires = if (until == 0L) expires - pattern else expires + (pattern to until)
+        return if (white) NumberLists(this.white + pattern, black - pattern, expires)
+        else NumberLists(this.white - pattern, black + pattern, expires)
+    }
+
+    fun without(white: Boolean, pattern: String): NumberLists =
+        if (white) copy(white = this.white - pattern, expires = expires - pattern)
+        else copy(black = black - pattern, expires = expires - pattern)
+
+    /** Най-ранният край на временен запис или null, ако няма временни. */
+    fun nextExpiry(): Long? = expires.values.minOrNull()
+
+    /** Кога ще се смени някой текст "Остават…" ([TimeLeft.nextChange]) или null, ако няма временни записи. */
+    fun nextTimeLeftChange(now: Long): Long? = expires.values.minOfOrNull { TimeLeft.nextChange(it, now) }
+
+    /** [expires] като редове "край\tзапис" за SharedPreferences. Записи, които не са в списъците, отпадат. */
+    fun serializeExpires(): Set<String> =
+        expires.filterKeys { it in white || it in black }.mapTo(HashSet()) { (pattern, until) -> "$until\t$pattern" }
+
+    companion object {
+        /** Обратното на [serializeExpires]. Повредените редове се пропускат: записът им става постоянен. */
+        fun parseExpires(lines: Set<String>?): Map<String, Long> = lines.orEmpty().mapNotNull { line ->
+            val until = line.substringBefore('\t').toLongOrNull() ?: return@mapNotNull null
+            val pattern = line.substringAfter('\t', "")
+            if (pattern.isEmpty() || until <= 0) null else pattern to until
+        }.toMap()
+    }
+}
+
+/** Колко остава до края на временен запис, закръглено нагоре, в най-подходящата единица. */
+data class TimeLeft(val amount: Int, val unit: Unit) {
+    enum class Unit { MINUTES, HOURS, DAYS }
+
+    companion object {
+        private const val MINUTE = 60_000L
+        private const val HOUR = 60 * MINUTE
+        private const val DAY = 24 * HOUR
+
+        /** Над толкова остатъкът е в дни: запис "за 1 ден" показва "1 ден", а не "24 часа". */
+        private const val DAYS_ABOVE = 23 * HOUR
+
+        /** До час: в минути; до [DAYS_ABOVE]: в часове; иначе в дни. Изтеклият запис е "1 минута". */
+        fun of(until: Long, now: Long): TimeLeft {
+            val left = (until - now).coerceAtLeast(1)
+            val unit = unitFor(left)
+            return TimeLeft(up(left, unitMs(unit)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), unit)
+        }
+
+        /**
+         * Мигът, в който текстът от [of] ще се смени (с една единица надолу или към по-малка единица).
+         * Най-късно е [until]. Екранът се опреснява тогава, а не през минута.
+         */
+        fun nextChange(until: Long, now: Long): Long {
+            val left = until - now
+            if (left <= 0) return now
+            val unit = unitFor(left)
+            val ms = unitMs(unit)
+            var delay = left - (up(left, ms) - 1) * ms
+            val below = when (unit) {
+                Unit.DAYS -> DAYS_ABOVE
+                Unit.HOURS -> HOUR
+                Unit.MINUTES -> 0
+            }
+            delay = minOf(delay, left - below)
+            return now + delay
+        }
+
+        private fun unitFor(left: Long) = when {
+            left <= HOUR -> Unit.MINUTES
+            left <= DAYS_ABOVE -> Unit.HOURS
+            else -> Unit.DAYS
+        }
+
+        private fun unitMs(unit: Unit) = when (unit) {
+            Unit.MINUTES -> MINUTE
+            Unit.HOURS -> HOUR
+            Unit.DAYS -> DAY
+        }
+
+        private fun up(left: Long, unit: Long) = (left + unit - 1) / unit
+    }
+}
 
 /** Защо е взето решението. Текстът за потребителя е в ресурсите (Texts.reason), за да се превежда. */
 enum class Reason {
@@ -173,10 +276,15 @@ object NumberRules {
      * къс или решен от списъците, а иначе само за чужди номера. При график "само белият списък"
      * контактите не помагат: всеки такъв номер се блокира.
      */
-    fun needsContactCheck(raw: String?, settings: Settings, lists: NumberLists = NumberLists()): Boolean {
+    fun needsContactCheck(
+        raw: String?,
+        settings: Settings,
+        lists: NumberLists = NumberLists(),
+        now: Long = System.currentTimeMillis(),
+    ): Boolean {
         if (settings.paused) return false
         val origin = origin(raw, settings.home)
-        if (origin == Origin.HIDDEN || listVerdict(raw, origin, settings, lists) != null) return false
+        if (origin == Origin.HIDDEN || listVerdict(raw, origin, settings, lists.active(now)) != null) return false
         if (isShort(raw, settings.home)) return false
         val filter = Schedules.filter(settings.schedule)
         if (filter == ScheduleMode.ALLOWED_LIST) return false
@@ -199,9 +307,10 @@ object NumberRules {
     }
 
     /** Номерът е в белия или черния списък, като точен номер или по префикс. */
-    fun isListed(raw: String?, home: Country, lists: NumberLists): Boolean {
+    fun isListed(raw: String?, home: Country, lists: NumberLists, now: Long = System.currentTimeMillis()): Boolean {
         val number = canonical(raw, home)
-        return number.isNotEmpty() && (bestMatch(lists.white, number) >= 0 || bestMatch(lists.black, number) >= 0)
+        val active = lists.active(now)
+        return number.isNotEmpty() && (bestMatch(active.white, number) >= 0 || bestMatch(active.black, number) >= 0)
     }
 
     /**
@@ -210,12 +319,18 @@ object NumberRules {
      * скритият номер не може да се блокира, а късите (112) не бива. По време на пауза номер от черния
      * списък също минава, но не влиза: иначе би изместил непознатите номера от файла.
      */
-    fun isRecentCall(raw: String?, verdict: Verdict, home: Country, lists: NumberLists = NumberLists()): Boolean =
+    fun isRecentCall(
+        raw: String?,
+        verdict: Verdict,
+        home: Country,
+        lists: NumberLists = NumberLists(),
+        now: Long = System.currentTimeMillis(),
+    ): Boolean =
         verdict.allow &&
             verdict.reason in RECENT_REASONS &&
             verdict.origin != Origin.HIDDEN &&
             !isShort(raw, home) &&
-            !(verdict.reason == Reason.PAUSED && isListed(raw, home, lists))
+            !(verdict.reason == Reason.PAUSED && isListed(raw, home, lists, now))
 
     private val RECENT_REASONS = setOf(Reason.HOME, Reason.LOCAL, Reason.FOREIGN_CONTACT, Reason.FILTER_OFF, Reason.PAUSED)
 
@@ -239,6 +354,7 @@ object NumberRules {
      * [contactsReadable] = false (няма достъп до контактите) спира "Само контакти" и графика "белият
      * списък и контактите": по-добре да звънне непознат, отколкото да се блокира всеки контакт.
      * Графиците ([Settings.schedule]) само добавят ограничения, а късите номера (112) звънят и тогава.
+     * Временните записи в списъците, изтекли към [now], не се броят.
      */
     fun decide(
         raw: String?,
@@ -246,7 +362,10 @@ object NumberRules {
         settings: Settings,
         lists: NumberLists = NumberLists(),
         contactsReadable: Boolean = true,
+        now: Long = System.currentTimeMillis(),
     ): Verdict {
+        @Suppress("NAME_SHADOWING")
+        val lists = lists.active(now)
         val origin = origin(raw, settings.home)
         if (settings.paused) {
             // Белият списък пуска и без пауза: причината остава, за да пише "в списъка" в известието.

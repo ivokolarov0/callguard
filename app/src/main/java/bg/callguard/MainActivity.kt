@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.service.quicksettings.TileService
@@ -86,7 +88,9 @@ class MainActivity : Activity() {
         homeTab.onResume()
         recentTab.onResume()
         settingsTab.onResume()
-        listsListener = store.onListsChanged { listsChanged() }
+        // Само отлага опресняването: store.lists() чисти изтеклите временни записи и слушателят се вика
+        // още докато listsChanged() чете, а повторно влизане в нея би построило редовете два пъти.
+        listsListener = store.onListsChanged { scheduleListsRefresh(0) }
         // Ролята може да е дадена или отнета от настройките на телефона: плочката и уиджетът я показват.
         Protection.changed(this)
         // Алармата се губи при принудително спиране на приложението: насрочваме я наново при всяко отваряне.
@@ -104,6 +108,7 @@ class MainActivity : Activity() {
         super.onPause()
         listsListener?.let { store.removeListener(it) }
         listsListener = null
+        handler.removeCallbacks(listsRefresh)
         homeTab.onPause()
         recentTab.onPause()
     }
@@ -185,10 +190,25 @@ class MainActivity : Activity() {
 
     // --- Промени, които засягат повече от един раздел -------------------------------------
 
-    /** Списъците решават и кои номера се виждат в "Последни обаждания". */
+    /**
+     * Списъците решават и кои номера се виждат в "Последни обаждания". [SettingsTab.refreshLists]
+     * насрочва следващото опресняване ([scheduleListsRefresh]) за края на временен запис.
+     */
     fun listsChanged() {
         settingsTab.refreshLists()
         recentTab.showRecent()
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val listsRefresh = Runnable { listsChanged() }
+
+    /**
+     * Опреснява списъците след [delayMs] вместо вече насроченото; null само отменя насроченото.
+     * Така искането на слушателя по време на опресняването отпада, щом опресняването насрочи своето.
+     */
+    fun scheduleListsRefresh(delayMs: Long?) {
+        handler.removeCallbacks(listsRefresh)
+        if (delayMs != null) handler.postDelayed(listsRefresh, delayMs.coerceAtLeast(0))
     }
 
     /** От държавата зависят текстовете на причините, списъците и последните обаждания. */
@@ -216,10 +236,14 @@ class MainActivity : Activity() {
         settingsTab.showSchedules()
     }
 
-    /** Екранът се опреснява от слушателя на списъците (onResume), а не оттук, за да не се рисува два пъти. */
-    fun addToList(white: Boolean, pattern: String) {
-        store.addToList(white, pattern)
-        toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+    /**
+     * Екранът се опреснява от слушателя на списъците (onResume), а не оттук, за да не се рисува два пъти.
+     * [until] = 0: постоянен запис. Бутоните извън "Твоите списъци" казват "Винаги…", затова там
+     * записът е постоянен, дори ако преди е бил временен.
+     */
+    fun addToList(white: Boolean, pattern: String, until: Long = 0) {
+        store.addToList(white, pattern, until)
+        toast(Texts.addedToList(this, white, pattern, until))
     }
 
     /** Номер от блокираните обаждания или от статистиката: в белия списък след потвърждение. */

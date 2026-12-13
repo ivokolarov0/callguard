@@ -163,24 +163,47 @@ class Store(context: Context) {
         Summary((total - base).coerceAtLeast(0), since)
     }
 
-    fun lists(): NumberLists = NumberLists(
-        white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
-        black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
-    )
+    /**
+     * Списъците без изтеклите временни записи. Изтеклите се трият тук, при първото четене след края им,
+     * затова за края не трябва аларма. Решението ([NumberRules.decide]) пак ги пропуска само.
+     */
+    fun lists(now: Long = System.currentTimeMillis()): NumberLists = synchronized(LOCK) {
+        val all = readLists()
+        val active = all.active(now)
+        if (active !== all) writeLists(active)
+        active
+    }
 
-    /** Добавя записа в единия списък и го маха от другия, ако е бил там. */
-    fun addToList(white: Boolean, pattern: String) = synchronized(LOCK) {
-        val (key, otherKey) = if (white) K_WHITE to K_BLACK else K_BLACK to K_WHITE
-        // Наборът от getStringSet не бива да се променя, затова работим с копия.
-        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { add(pattern) }
-        val other = HashSet(prefs.getStringSet(otherKey, null) ?: emptySet()).apply { remove(pattern) }
-        prefs.edit().putStringSet(key, list).putStringSet(otherKey, other).apply()
+    /**
+     * Добавя записа в единия списък и го маха от другия, ако е бил там. [until] = 0: постоянен запис,
+     * иначе мигът, в който изтича.
+     */
+    fun addToList(white: Boolean, pattern: String, until: Long = 0) = synchronized(LOCK) {
+        writeLists(lists().with(white, pattern, until))
     }
 
     fun removeFromList(white: Boolean, pattern: String) = synchronized(LOCK) {
-        val key = if (white) K_WHITE else K_BLACK
-        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { remove(pattern) }
-        prefs.edit().putStringSet(key, list).apply()
+        writeLists(lists().without(white, pattern))
+    }
+
+    /**
+     * Белият и черният списък са два StringSet-а, както преди временните записи, а краят на временните
+     * е в трети ([K_EXPIRES]). Затова списъците от по-старите версии се четат без преобразуване.
+     */
+    private fun readLists() = NumberLists(
+        white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
+        black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
+        expires = NumberLists.parseExpires(prefs.getStringSet(K_EXPIRES, null)),
+    )
+
+    /** И трите наведнъж, за да не се види бял списък без края на временните му записи. */
+    private fun writeLists(lists: NumberLists) {
+        // Наборите от getStringSet не бива да се променят, затова се записват копия.
+        prefs.edit()
+            .putStringSet(K_WHITE, HashSet(lists.white))
+            .putStringSet(K_BLACK, HashSet(lists.black))
+            .putStringSet(K_EXPIRES, lists.serializeExpires())
+            .apply()
     }
 
     /**
@@ -275,7 +298,7 @@ class Store(context: Context) {
 
     /** Списъците може да се сменят и извън екрана: от бутона "Пускай този номер" в известие. */
     fun onListsChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
-        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK) listener() }
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK || key == K_EXPIRES) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
@@ -355,6 +378,7 @@ class Store(context: Context) {
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
+        private const val K_EXPIRES = "list_expires"
         private const val K_NOTIFY = "notify_mode"
         private const val K_BLOCK_ACTION = "block_action"
         private const val K_PAUSED_UNTIL = "paused_until"

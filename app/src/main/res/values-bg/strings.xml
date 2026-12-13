@@ -114,7 +114,7 @@
     <string name="contacts_denied_schedule">CallGuard няма достъп до контактите, затова графикът, който пуска контактите, не блокира никого. Натисни, за да разрешиш.</string>
 
     <string name="lists_title">Твоите списъци</string>
-    <string name="lists_desc">Разрешените номера винаги звънят, а блокираните никога, от която и държава да са. Сложи * накрая за префикс, напр. +44* или 0700*.</string>
+    <string name="lists_desc">Разрешените номера винаги звънят, а блокираните никога, от която и държава да са. Сложи * накрая за префикс, напр. +44* или 0700*. Номерът може да остане в списъка и само за известно време.</string>
     <string name="lists_hint">Номер или префикс, напр. 0888123456</string>
     <string name="add_allow">Винаги пускай</string>
     <string name="add_block">Винаги блокирай</string>
@@ -124,6 +124,32 @@
     <string name="list_invalid">Въведи номер, напр. 0888123456 или +44*</string>
     <string name="list_added_allow">%s винаги ще звъни</string>
     <string name="list_added_block">%s винаги ще се блокира</string>
+    <string name="list_added_allow_until">%1$s ще звъни до %2$s</string>
+    <string name="list_added_block_until">%1$s ще се блокира до %2$s</string>
+    <string name="add_allow_temp">Пускай</string>
+    <string name="add_block_temp">Блокирай</string>
+    <string name="list_duration">Да остане в списъка: %s</string>
+    <string name="duration_title">За колко време да остане номерът</string>
+    <string name="duration_forever">Завинаги</string>
+    <string name="duration_hour">1 час</string>
+    <string name="duration_day">1 ден</string>
+    <string name="duration_week">1 седмица</string>
+    <string name="duration_month">30 дни</string>
+    <string name="duration_date">До дата…</string>
+    <string name="duration_until_date">До %s</string>
+    <string name="list_date_passed">Тази дата вече мина. Избери друга.</string>
+    <plurals name="list_left_minutes">
+        <item quantity="one">Остава %d минута</item>
+        <item quantity="other">Остават %d минути</item>
+    </plurals>
+    <plurals name="list_left_hours">
+        <item quantity="one">Остава %d час</item>
+        <item quantity="other">Остават %d часа</item>
+    </plurals>
+    <plurals name="list_left_days">
+        <item quantity="one">Остава %d ден</item>
+        <item quantity="other">Остават %d дни</item>
+    </plurals>
     <string name="add_country">Добави цяла държава</string>
     <string name="add_country_title">Избери държава</string>
     <string name="add_country_text">Добави всички номера, които започват с %s, в един от списъците.</string>

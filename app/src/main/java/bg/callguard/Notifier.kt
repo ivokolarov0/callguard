@@ -210,6 +210,7 @@ object Notifier {
             when (intent.action) {
                 ACTION_ALLOW -> {
                     val pattern = intent.getStringExtra(EXTRA_PATTERN) ?: return
+                    // "Пускай винаги": постоянен запис, дори ако номерът е бил блокиран временно.
                     Store(context).addToList(true, pattern)
                     manager(context).cancel(intent.getStringExtra(EXTRA_TAG), ID_CALL)
                     val ctx = Lang.wrap(context)
