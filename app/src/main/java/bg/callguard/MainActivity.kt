@@ -22,6 +22,7 @@ import android.provider.Settings as AndroidSettings
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.DateFormat
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -32,14 +33,19 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.text.Collator
 import java.text.SimpleDateFormat
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -68,6 +74,7 @@ class MainActivity : Activity() {
     private lateinit var notifyValue: TextView
     private lateinit var blockActionValue: TextView
     private lateinit var blockedNotifyHint: TextView
+    private lateinit var schedulesBox: LinearLayout
     private lateinit var listInput: EditText
     private lateinit var allowedTitle: TextView
     private lateinit var allowedBox: LinearLayout
@@ -106,8 +113,16 @@ class MainActivity : Activity() {
     private var pauseListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     /** Паузата за час свършва сама, без запис в настройките: тогава картата се опреснява оттук. */
     private val pauseEnded = Runnable { onPauseChanged() }
+    /** Графиците почват и свършват без запис в настройките: докато екранът е отворен, проверяваме всяка минута. */
+    private val scheduleTick = Runnable { onScheduleTick() }
+    /** Активните режими при последната проверка; при смяна "Провери номер" вече не важи. */
+    private var shownModes: Set<ScheduleMode>? = null
     private val dateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = showStats()
+        override fun onReceive(context: Context, intent: Intent) {
+            showStats()
+            // Смяна на часа или часовата зона може да включи или изключи график.
+            onScheduleTick()
+        }
     }
     private val io = Executors.newSingleThreadExecutor()
     private var roleRequestedAt = 0L
@@ -147,6 +162,7 @@ class MainActivity : Activity() {
         notifyValue = findViewById(R.id.notifyValue)
         blockActionValue = findViewById(R.id.blockActionValue)
         blockedNotifyHint = findViewById(R.id.blockedNotifyHint)
+        schedulesBox = findViewById(R.id.schedulesBox)
         listInput = findViewById(R.id.listInput)
         allowedTitle = findViewById(R.id.allowedTitle)
         allowedBox = findViewById(R.id.allowedBox)
@@ -218,6 +234,7 @@ class MainActivity : Activity() {
         // Без ролята бутонът я иска, а с нея (тогава се вижда само при пауза) включва защитата отново.
         enableButton.setOnClickListener { if (hasRole()) Protection.resume(this) else requestRole() }
         pauseButton.setOnClickListener { choosePause() }
+        findViewById<View>(R.id.addSchedule).setOnClickListener { editSchedule(null) }
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
         findViewById<View>(R.id.addBlock).setOnClickListener { addToList(white = false) }
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
@@ -256,6 +273,7 @@ class MainActivity : Activity() {
         refreshNotifyHint()
         refreshBlockAction()
         refreshNotify()
+        refreshSchedules()
         refreshLists()
         refreshLog()
         refreshRecent()
@@ -293,6 +311,7 @@ class MainActivity : Activity() {
         pauseListener?.let { store.removeListener(it) }
         pauseListener = null
         statusCard.removeCallbacks(pauseEnded)
+        statusCard.removeCallbacks(scheduleTick)
         unregisterReceiver(dateReceiver)
     }
 
@@ -373,6 +392,8 @@ class MainActivity : Activity() {
         val role = hasRole()
         val until = if (role) store.pausedUntil else 0L
         val on = role && until == 0L
+        val schedules = store.schedules
+        val schedule = if (on) Schedules.shown(Schedules.active(schedules, LocalDateTime.now())) else null
         val fg = getColor(if (on) R.color.on_primary_container else R.color.on_warning_container)
         statusCard.setBackgroundResource(if (on) R.drawable.bg_status_on else R.drawable.bg_status_off)
         statusIcon.setImageResource(if (on) R.drawable.ic_shield_check else R.drawable.ic_shield_alert)
@@ -383,12 +404,14 @@ class MainActivity : Activity() {
         statusTitle.setText(
             when {
                 !role -> R.string.status_off_title
+                schedule != null -> R.string.status_schedule_title
                 on -> R.string.status_on_title
                 else -> R.string.status_paused_title
             },
         )
         statusText.text = when {
             !role -> getString(R.string.status_off_text)
+            schedule != null -> scheduleStatus(schedules, schedule.mode)
             on -> getString(R.string.status_on_text)
             until == Protection.FOREVER -> getString(R.string.status_paused_text)
             else -> getString(R.string.status_paused_until, Protection.time(this, until))
@@ -400,6 +423,50 @@ class MainActivity : Activity() {
         if (until != 0L && until != Protection.FOREVER) {
             statusCard.postDelayed(pauseEnded, (until - System.currentTimeMillis()).coerceAtLeast(0) + 500)
         }
+        statusCard.removeCallbacks(scheduleTick)
+        if (schedules.isNotEmpty()) {
+            // Малко след началото на следващата минута: графиците са с точност до минута.
+            val now = System.currentTimeMillis()
+            statusCard.postDelayed(scheduleTick, MINUTE_MS - now % MINUTE_MS + 500)
+        }
+    }
+
+    /**
+     * "До 07:00 звънят само…" с истинския край на режима: при цял ден или графици един след друг той
+     * не е краят на един график. Ако е друг ден, с деня ("До пн 00:00"); ако не свършва, без час.
+     */
+    private fun scheduleStatus(schedules: List<Schedule>, mode: ScheduleMode): String {
+        val now = LocalDateTime.now()
+        val until = Schedules.activeUntil(schedules, mode, now)
+            ?: return getString(
+                when (mode) {
+                    ScheduleMode.LIST_AND_CONTACTS -> R.string.status_schedule_contacts_always
+                    ScheduleMode.ALLOWED_LIST -> R.string.status_schedule_allowed_always
+                    ScheduleMode.SILENCE_ALL -> R.string.status_schedule_silence_always
+                },
+            )
+        val time = if (until.toLocalDate() == now.toLocalDate()) {
+            formatTime(until.hour * 60 + until.minute)
+        } else {
+            until.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(appLocale(), timeSkeleton("EEE")), appLocale()))
+        }
+        return getString(
+            when (mode) {
+                ScheduleMode.LIST_AND_CONTACTS -> R.string.status_schedule_contacts
+                ScheduleMode.ALLOWED_LIST -> R.string.status_schedule_allowed
+                ScheduleMode.SILENCE_ALL -> R.string.status_schedule_silence
+            },
+            time,
+        )
+    }
+
+    /** Скелет за час по формата на телефона (12/24 часа), с [prefix] пред него. */
+    private fun timeSkeleton(prefix: String): String = prefix + if (DateFormat.is24HourFormat(this)) "Hmm" else "hmm"
+
+    /** Всяка минута, докато има графици: картата, "Активен сега" в списъка и резултатът от проверката. */
+    private fun onScheduleTick() {
+        refreshStatus()
+        showSchedules()
     }
 
     /** Пауза или включване отвън (плочката, уиджетът) или краят на паузата: от нея зависи и "Провери номер". */
@@ -535,25 +602,33 @@ class MainActivity : Activity() {
     }
 
     private fun refreshContactsHint() {
-        // Контактите трябват на "Само контакти", на "Пускай чужди контакти" и на известието, за да не
-        // се показва за контакт. Най-важното е "Само контакти": без достъп то не блокира нищо.
-        val needed = swOnlyContacts.isChecked || swContacts.isChecked || swShowCountry.isChecked
+        // Контактите трябват на "Само контакти", на графика "белият списък и контактите", на "Пускай
+        // чужди контакти" и на известието, за да не се показва за контакт. Най-важни са първите две:
+        // без достъп те не блокират нищо.
+        val schedule = scheduleNeedsContacts()
+        val needed = swOnlyContacts.isChecked || schedule || swContacts.isChecked || swShowCountry.isChecked
         contactsHint.visibility = if (needed && !Contacts.canRead(this)) View.VISIBLE else View.GONE
         contactsHint.setText(
-            when (hintSwitch()) {
-                swOnlyContacts -> R.string.contacts_denied_only
-                swContacts -> R.string.contacts_denied
+            when {
+                swOnlyContacts.isChecked -> R.string.contacts_denied_only
+                schedule -> R.string.contacts_denied_schedule
+                swContacts.isChecked -> R.string.contacts_denied
                 else -> R.string.contacts_denied_notice
             }
         )
     }
 
-    /** За кой превключвател е бележката за контактите; null = само за известието за държавата. */
+    /**
+     * Кой превключвател да се изключи при отказ от бележката за контактите; null = никой (графикът
+     * не е превключвател, а известието за държавата има своя бележка).
+     */
     private fun hintSwitch(): Switch? = when {
         swOnlyContacts.isChecked -> swOnlyContacts
         swContacts.isChecked -> swContacts
         else -> null
     }
+
+    private fun scheduleNeedsContacts(): Boolean = store.schedules.any { it.mode == ScheduleMode.LIST_AND_CONTACTS }
 
     /**
      * Пита за известията (Android 13+), само когато потребителят включи "Показвай държавата". Пита и
@@ -748,6 +823,187 @@ class MainActivity : Activity() {
         scroll.requestLayout()
     }
 
+    // --- Графици ---------------------------------------------------------------------------
+
+    private fun refreshSchedules() {
+        showSchedules()
+        refreshContactsHint()
+    }
+
+    private fun showSchedules() {
+        val schedules = store.schedules
+        val now = LocalDateTime.now()
+        // Графикът е почнал или свършил: резултатът от "Провери номер" може вече да не е верен.
+        val modes = Schedules.modes(schedules, now)
+        if (shownModes != null && shownModes != modes) checkResult.visibility = View.GONE
+        shownModes = modes
+
+        schedulesBox.removeAllViews()
+        for (s in schedules) {
+            val row = layoutInflater.inflate(R.layout.item_schedule, schedulesBox, false)
+            row.findViewById<TextView>(R.id.label).text = scheduleLabel(s)
+            val mode = getString(modeRes(s.mode))
+            row.findViewById<TextView>(R.id.mode).text =
+                if (s.isActive(now)) getString(R.string.schedule_active_now, mode) else mode
+            row.setOnClickListener { editSchedule(s) }
+            row.findViewById<View>(R.id.remove).apply {
+                contentDescription = getString(R.string.schedule_remove_title)
+                setOnClickListener { confirmRemoveSchedule(s) }
+            }
+            schedulesBox.addView(row)
+        }
+    }
+
+    private fun modeRes(mode: ScheduleMode): Int = when (mode) {
+        ScheduleMode.LIST_AND_CONTACTS -> R.string.schedule_mode_contacts
+        ScheduleMode.ALLOWED_LIST -> R.string.schedule_mode_allowed
+        ScheduleMode.SILENCE_ALL -> R.string.schedule_mode_silence
+    }
+
+    /** "22:00–07:00 · Всеки ден" или "Цял ден · Събота и неделя". */
+    private fun scheduleLabel(s: Schedule): String {
+        val time = if (s.allDay) getString(R.string.schedule_all_day)
+        else getString(R.string.schedule_range, formatTime(s.start), formatTime(s.end))
+        return getString(R.string.schedule_when, time, daysText(s.days))
+    }
+
+    /** Дните от седмицата в реда за региона на телефона (в САЩ от неделя, в Европа от понеделник). */
+    private fun weekDays(): List<DayOfWeek> {
+        val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+        return (0L..6L).map { first.plus(it) }
+    }
+
+    private fun daysText(days: Set<DayOfWeek>): String = when {
+        days.size == 7 -> getString(R.string.schedule_every_day)
+        days == WEEKDAYS -> getString(R.string.schedule_weekdays)
+        days == WEEKEND -> getString(R.string.schedule_weekends)
+        else -> weekDays().filter { it in days }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, appLocale()) }
+    }
+
+    /** Нов график ([existing] = null) или промяна. По подразбиране: нощем, всеки ден, пускай само списъка и контактите. */
+    private fun editSchedule(existing: Schedule?) {
+        val view = layoutInflater.inflate(R.layout.dialog_schedule, null)
+        var start = existing?.start ?: DEFAULT_SCHEDULE_START
+        var end = existing?.end ?: DEFAULT_SCHEDULE_END
+        val days = existing?.days?.toMutableSet() ?: DayOfWeek.entries.toMutableSet()
+
+        val startValue = view.findViewById<TextView>(R.id.startValue)
+        val endValue = view.findViewById<TextView>(R.id.endValue)
+        val spanNote = view.findViewById<TextView>(R.id.spanNote)
+        fun showTimes() {
+            startValue.text = formatTime(start)
+            endValue.text = formatTime(end)
+            spanNote.visibility = if (start >= end) View.VISIBLE else View.GONE
+            spanNote.text = if (start == end) getString(R.string.schedule_whole_day)
+            else getString(R.string.schedule_next_day, formatTime(end))
+        }
+        showTimes()
+        view.findViewById<View>(R.id.rowStart).setOnClickListener {
+            pickTime(R.string.schedule_start, start) { start = it; showTimes() }
+        }
+        view.findViewById<View>(R.id.rowEnd).setOnClickListener {
+            pickTime(R.string.schedule_end, end) { end = it; showTimes() }
+        }
+
+        val dayBox = view.findViewById<LinearLayout>(R.id.days)
+        for ((i, day) in weekDays().withIndex()) {
+            dayBox.addView(TextView(this).apply {
+                setTextAppearance(R.style.Text_Label)
+                gravity = Gravity.CENTER
+                text = day.getDisplayName(TextStyle.SHORT, appLocale())
+                contentDescription = day.getDisplayName(TextStyle.FULL, appLocale())
+                maxLines = 1
+                layoutParams = LinearLayout.LayoutParams(0, px(36), 1f).apply { if (i > 0) marginStart = px(4) }
+                fun show() {
+                    val on = day in days
+                    isSelected = on
+                    setBackgroundResource(if (on) R.drawable.bg_chip_selected else R.drawable.bg_chip)
+                    setTextColor(getColor(if (on) R.color.on_primary_container else R.color.on_surface_variant))
+                }
+                show()
+                setOnClickListener {
+                    if (!days.remove(day)) days.add(day)
+                    show()
+                }
+            })
+        }
+
+        val modeIds = mapOf(
+            ScheduleMode.LIST_AND_CONTACTS to R.id.modeContacts,
+            ScheduleMode.ALLOWED_LIST to R.id.modeAllowed,
+            ScheduleMode.SILENCE_ALL to R.id.modeSilence,
+        )
+        val modeGroup = view.findViewById<RadioGroup>(R.id.modes)
+        modeGroup.check(modeIds.getValue(existing?.mode ?: ScheduleMode.LIST_AND_CONTACTS))
+
+        val builder = AlertDialog.Builder(this)
+            .setTitle(if (existing == null) R.string.schedule_add_title else R.string.schedule_edit_title)
+            .setView(view)
+            .setPositiveButton(R.string.schedule_save, null)
+            .setNegativeButton(R.string.cancel, null)
+        if (existing != null) builder.setNeutralButton(R.string.remove) { _, _ -> confirmRemoveSchedule(existing) }
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            // Без дни графикът не важи никога: диалогът остава отворен.
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (days.isEmpty()) {
+                    toast(getString(R.string.schedule_no_days))
+                    return@setOnClickListener
+                }
+                val mode = modeIds.entries.first { it.value == modeGroup.checkedRadioButtonId }.key
+                dialog.dismiss()
+                saveSchedule(Schedule(existing?.id ?: System.currentTimeMillis(), start, end, days.toSet(), mode), existing?.mode)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun pickTime(title: Int, minutes: Int, onPick: (Int) -> Unit) {
+        TimePickerDialog(
+            this,
+            { _, hour, minute -> onPick(hour * 60 + minute) },
+            minutes / 60,
+            minutes % 60,
+            DateFormat.is24HourFormat(this),
+        ).apply {
+            setTitle(title)
+            show()
+        }
+    }
+
+    /** Нов график отива накрая, промененият остава на мястото си. */
+    private fun saveSchedule(schedule: Schedule, oldMode: ScheduleMode?) {
+        val old = store.schedules
+        store.schedules = if (old.any { it.id == schedule.id }) {
+            old.map { if (it.id == schedule.id) schedule else it }
+        } else {
+            old + schedule
+        }
+        onSchedulesChanged()
+        // Без достъп до контактите този режим не блокира никого: питаме, щом бъде избран. При промяна
+        // само на часовете не питаме пак: след два отказа това би отваряло настройките при всеки запис,
+        // а бележката под настройките остава.
+        if (schedule.mode == ScheduleMode.LIST_AND_CONTACTS && oldMode != ScheduleMode.LIST_AND_CONTACTS) askContacts(null)
+    }
+
+    private fun confirmRemoveSchedule(schedule: Schedule) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.schedule_remove_title)
+            .setMessage(getString(R.string.schedule_remove_text, scheduleLabel(schedule)))
+            .setPositiveButton(R.string.remove) { _, _ ->
+                store.schedules = store.schedules.filter { it.id != schedule.id }
+                onSchedulesChanged()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun onSchedulesChanged() {
+        checkResult.visibility = View.GONE
+        refreshSchedules()
+        refreshStatus()
+    }
+
     // --- Бял и черен списък ----------------------------------------------------------------
 
     private fun addToList(white: Boolean) {
@@ -841,8 +1097,10 @@ class MainActivity : Activity() {
         val lists = store.lists()
         // Търсенето в контактите е I/O: правим го във фонова нишка, както при истинско обаждане.
         io.execute {
-            val found = if (NumberRules.needsContactCheck(number, settings, lists)) Contacts.lookup(this, number) else false
-            val v = NumberRules.decide(number, found == true, settings, lists, contactsReadable = found != null)
+            val checked = NumberRules.needsContactCheck(number, settings, lists)
+            val found = if (checked) Contacts.lookup(this, number) else false
+            val readable = if (checked) found != null else Contacts.canRead(this)
+            val v = NumberRules.decide(number, found == true, settings, lists, contactsReadable = readable)
             runOnUiThread { if (!isDestroyed) showCheckResult(v, settings.home) }
         }
     }
@@ -1052,7 +1310,9 @@ class MainActivity : Activity() {
             row.findViewById<TextView>(R.id.number).text = if (hidden) getString(R.string.hidden_number) else e.number
             // При скрит номер причината е същата като заглавието, затова показваме само часа.
             row.findViewById<TextView>(R.id.detail).text = if (hidden) time else "${logReasonText(e.reason, home)} · $time"
-            val pattern = if (hidden) null else NumberRules.listPattern(e.number, home)
+            // Заглушен от графика номер не би звъннал и от белия списък: "Винаги пускай" само би объркало.
+            val silenced = e.reason == Reason.SCHEDULE_SILENCED.name
+            val pattern = if (hidden || silenced) null else NumberRules.listPattern(e.number, home)
             if (pattern != null) row.setOnClickListener { confirmAllow(pattern) }
             logBox.addView(row)
         }
@@ -1158,6 +1418,13 @@ class MainActivity : Activity() {
         private const val ROLE_DIALOG_SKIPPED_MS = 500L
         private const val PERMISSION_DIALOG_SKIPPED_MS = 500L
         private const val TOP_ROWS = 5
+        private const val MINUTE_MS = 60_000L
+        private const val DEFAULT_SCHEDULE_START = 22 * 60
+        private const val DEFAULT_SCHEDULE_END = 7 * 60
+        private val WEEKDAYS = setOf(
+            DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
+        )
+        private val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
         private const val STATE_STATS_DAYS = "stats_days"
         private const val STATE_CONTACTS_ASKED_AT = "contacts_asked_at"
         private const val STATE_CONTACTS_ASKED_BY = "contacts_asked_by"

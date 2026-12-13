@@ -76,7 +76,8 @@ object Notifier {
             .setWhen(System.currentTimeMillis())
             .setAutoCancel(true)
             .setContentIntent(openLog(ctx))
-        val pattern = if (hidden) null else NumberRules.listPattern(number, home)
+        // Заглушен от графика номер не би звъннал и от белия списък, затова бутонът само би объркал.
+        val pattern = if (hidden || reason == Reason.SCHEDULE_SILENCED.name) null else NumberRules.listPattern(number, home)
         if (pattern != null) {
             // Различните data правят PendingIntent-ите различни, затова бутоните не си пречат.
             val allow = Intent(ctx, NotifyReceiver::class.java)

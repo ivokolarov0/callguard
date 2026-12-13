@@ -25,6 +25,11 @@ data class Settings(
      * Store го чете от [Store.pausedUntil], но не го записва с останалите настройки.
      */
     val paused: Boolean = false,
+    /**
+     * Режимите на графиците, активни в момента ([Schedules.modes]). Store ги смята при четене по
+     * часовника на телефона, но не ги записва с останалите настройки.
+     */
+    val schedule: Set<ScheduleMode> = emptySet(),
 )
 
 /** Какво да пише в известието за пуснато обаждане: държавата и дали номерът е в белия списък. */
@@ -41,7 +46,13 @@ data class NumberLists(
 
 /** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonText), за да се превежда. */
 enum class Reason {
-    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, NOT_CONTACT, ERROR, PAUSED;
+    FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, NOT_CONTACT, ERROR, PAUSED,
+
+    /** Блокиран от график ("само белият списък" или "белият списък и контактите"). */
+    SCHEDULE,
+
+    /** Би звъннал, но графикът "заглуши всички" го заглушава, каквото и да е избрано за блокираните. */
+    SCHEDULE_SILENCED;
 
     companion object {
         /** Причината от лога. Записите до версия 1.1 я пазят като български текст, а не като код. */
@@ -158,14 +169,18 @@ object NumberRules {
 
     /**
      * Контактите трябва да се проверят преди отговора само ако от тях зависи решението: при
-     * "Само контакти" за всеки номер, който не е скрит, къс или решен от списъците, а иначе само
-     * за чужди номера.
+     * "Само контакти" (или график "белият списък и контактите") за всеки номер, който не е скрит,
+     * къс или решен от списъците, а иначе само за чужди номера. При график "само белият списък"
+     * контактите не помагат: всеки такъв номер се блокира.
      */
     fun needsContactCheck(raw: String?, settings: Settings, lists: NumberLists = NumberLists()): Boolean {
         if (settings.paused) return false
         val origin = origin(raw, settings.home)
         if (origin == Origin.HIDDEN || listVerdict(raw, origin, settings, lists) != null) return false
-        if (settings.onlyContacts && !isShort(raw, settings.home)) return true
+        if (isShort(raw, settings.home)) return false
+        val filter = Schedules.filter(settings.schedule)
+        if (filter == ScheduleMode.ALLOWED_LIST) return false
+        if (settings.onlyContacts || filter == ScheduleMode.LIST_AND_CONTACTS) return true
         return settings.enabled && settings.allowContacts && origin == Origin.FOREIGN
     }
 
@@ -216,12 +231,14 @@ object NumberRules {
     }
 
     /**
-     * Ред на проверките: пауза -> скрит номер -> бял/черен списък -> само контакти -> държава -> чужди контакти.
+     * Ред на проверките: пауза -> скрит номер -> бял/черен списък -> график -> само контакти ->
+     * държава -> чужди контакти -> график "заглуши всички".
      * Паузата пуска всичко, и черния списък, и скритите номера; номер от белия списък пак е WHITELIST.
      * [Settings.enabled] изключва само блокирането на чужди номера: списъците, правилото за скрити
      * номера и "Само контакти" работят винаги, за да може приложението да се ползва и без филтъра по държава.
-     * [contactsReadable] = false (няма достъп до контактите) спира "Само контакти": по-добре да
-     * звънне непознат, отколкото да се блокира всеки контакт.
+     * [contactsReadable] = false (няма достъп до контактите) спира "Само контакти" и графика "белият
+     * списък и контактите": по-добре да звънне непознат, отколкото да се блокира всеки контакт.
+     * Графиците ([Settings.schedule]) само добавят ограничения, а късите номера (112) звънят и тогава.
      */
     fun decide(
         raw: String?,
@@ -235,12 +252,46 @@ object NumberRules {
             // Белият списък пуска и без пауза: причината остава, за да пише "в списъка" в известието.
             return listVerdict(raw, origin, settings, lists)?.takeIf { it.allow } ?: Verdict(true, origin, Reason.PAUSED)
         }
+        val verdict = rules(raw, origin, isContact, settings, lists, contactsReadable)
+        // "Заглуши всички" не блокира повече: заглушава това, което иначе би звъннало.
+        val silenceAll = ScheduleMode.SILENCE_ALL in settings.schedule
+        return if (verdict.allow && silenceAll && !isShort(raw, settings.home)) {
+            Verdict(false, origin, Reason.SCHEDULE_SILENCED)
+        } else {
+            verdict
+        }
+    }
+
+    private fun rules(
+        raw: String?,
+        origin: Origin,
+        isContact: Boolean,
+        settings: Settings,
+        lists: NumberLists,
+        contactsReadable: Boolean,
+    ): Verdict {
+        val filter = Schedules.filter(settings.schedule)
         if (origin == Origin.HIDDEN) {
-            return if (settings.allowHidden) Verdict(true, origin, Reason.HIDDEN_ALLOWED)
-            else Verdict(false, origin, Reason.HIDDEN)
+            return when {
+                !settings.allowHidden -> Verdict(false, origin, Reason.HIDDEN)
+                // Скритият номер не е нито в белия списък, нито в контактите. Без достъп до контактите
+                // графикът "белият списък и контактите" не блокира никого, и скритите номера също.
+                filter == ScheduleMode.ALLOWED_LIST ||
+                    (filter == ScheduleMode.LIST_AND_CONTACTS && contactsReadable) -> Verdict(false, origin, Reason.SCHEDULE)
+                else -> Verdict(true, origin, Reason.HIDDEN_ALLOWED)
+            }
         }
         listVerdict(raw, origin, settings, lists)?.let { return it }
-        if (settings.onlyContacts && contactsReadable && !isContact && !isShort(raw, settings.home)) {
+        val short = isShort(raw, settings.home)
+        if (!short) {
+            val scheduleBlocks = when (filter) {
+                ScheduleMode.ALLOWED_LIST -> true
+                ScheduleMode.LIST_AND_CONTACTS -> contactsReadable && !isContact
+                else -> false
+            }
+            if (scheduleBlocks) return Verdict(false, origin, Reason.SCHEDULE)
+        }
+        if (settings.onlyContacts && contactsReadable && !isContact && !short) {
             return Verdict(false, origin, Reason.NOT_CONTACT)
         }
         return when (origin) {

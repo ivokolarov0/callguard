@@ -73,6 +73,42 @@
     <string name="notify_time_title">Час на обобщението</string>
     <string name="notifications_denied">Известията за CallGuard са спрени и няма да ги виждаш. Натисни, за да ги включиш.</string>
 
+    <string name="status_schedule_title">Включен е график</string>
+    <string name="status_schedule_contacts">До %s звънят само разрешените номера и контактите.</string>
+    <string name="status_schedule_allowed">До %s звънят само разрешените номера.</string>
+    <string name="status_schedule_silence">До %s всяко обаждане се заглушава.</string>
+    <string name="status_schedule_contacts_always">Звънят само разрешените номера и контактите, по цял ден всеки ден.</string>
+    <string name="status_schedule_allowed_always">Звънят само разрешените номера, по цял ден всеки ден.</string>
+    <string name="status_schedule_silence_always">Всяко обаждане се заглушава, по цял ден всеки ден.</string>
+
+    <string name="schedules_title">Графици</string>
+    <string name="schedules_desc">По-строги правила в определени часове, например нощем. Извън тях важат обичайните правила.</string>
+    <string name="schedule_add">Добави график</string>
+    <string name="schedule_add_title">Нов график</string>
+    <string name="schedule_edit_title">Промени графика</string>
+    <string name="schedule_start">Начало</string>
+    <string name="schedule_end">Край</string>
+    <string name="schedule_next_day">Свършва на следващия ден в %s</string>
+    <string name="schedule_whole_day">Еднакви начало и край означават целия ден</string>
+    <string name="schedule_days">Дни</string>
+    <string name="schedule_mode">По време на графика</string>
+    <string name="schedule_mode_contacts">Звънят само разрешените номера и контактите</string>
+    <string name="schedule_mode_allowed">Звънят само разрешените номера</string>
+    <string name="schedule_mode_silence">Всяко обаждане се заглушава</string>
+    <string name="schedule_note">Списъкът с блокирани работи и тогава, а късите номера като 112 звънят винаги. Дните са тези, в които графикът започва.</string>
+    <string name="schedule_active_now">%s · Активен сега</string>
+    <string name="schedule_all_day">Цял ден</string>
+    <string name="schedule_range">%1$s–%2$s</string>
+    <string name="schedule_when">%1$s · %2$s</string>
+    <string name="schedule_every_day">Всеки ден</string>
+    <string name="schedule_weekdays">Делнични дни</string>
+    <string name="schedule_weekends">Събота и неделя</string>
+    <string name="schedule_no_days">Избери поне един ден</string>
+    <string name="schedule_save">Запази</string>
+    <string name="schedule_remove_title">Да премахна графика?</string>
+    <string name="schedule_remove_text">%s. В тези часове отново ще важат обичайните правила.</string>
+    <string name="contacts_denied_schedule">CallGuard няма достъп до контактите, затова графикът, който пуска контактите, не блокира никого. Натисни, за да разрешиш.</string>
+
     <string name="lists_title">Твоите списъци</string>
     <string name="lists_desc">Разрешените номера винаги звънят, а блокираните никога, от която и държава да са. Сложи * накрая за префикс, напр. +44* или 0700*.</string>
     <string name="lists_hint">Номер или префикс, напр. 0888123456</string>
@@ -157,6 +193,8 @@
     <string name="reason_not_contact">Не е в контактите</string>
     <string name="reason_error">Грешка при проверката, обаждането е пуснато</string>
     <string name="reason_paused">Защитата е на пауза</string>
+    <string name="reason_schedule">Блокиран от график</string>
+    <string name="reason_schedule_silenced">Заглушен от график</string>
 
     <string name="channel_calls">Блокирани обаждания</string>
     <string name="channel_summary">Дневно обобщение</string>

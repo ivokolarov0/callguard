@@ -50,6 +50,7 @@ The rules are checked top to bottom, and the first one that matches wins.
 | Hidden, private or unknown number | Depends on a setting (allowed by default; turn it off to block them) |
 | On your allowed list | Allow, from any country |
 | On your blocked list | Reject, from any country, your own country and contacts included |
+| Not on your allowed list (or not in your contacts), while a [schedule](#schedules) is on | Reject. Short numbers (112, 1xx) are not affected |
 | Not in your contacts, when "Allow only contacts" is on | Reject, from any country. Short numbers (112, 1xx) are not affected |
 | Your country's code (`+359…`, `00359…`) | Allow |
 | National format (`0888…`) and short numbers (112, 1xx) | Allow |
@@ -111,6 +112,42 @@ Either way the call is added to CallGuard's blocked calls list and counted in th
 soon as it comes in. A silenced call stays there even if you answer it, because CallGuard can't
 see what happens to a call after it decides.
 
+### Schedules
+
+Under Schedules you can apply stricter rules at set times, for example "at night, only my allowed
+list and contacts can ring". A schedule has a start time, an end time, the days of the week, and
+what happens while it's on:
+
+- **Only your allowed list and contacts ring** (the default). Contacts still go through the rules
+  below, so a foreign contact rings only if "Allow foreign contacts" is on too. If CallGuard can't
+  read your contacts, this schedule doesn't block anyone, not even hidden numbers, and the main
+  screen shows a warning.
+- **Only your allowed list rings.**
+- **Every call is silenced.** Every call that would ring is silenced instead, numbers on your
+  allowed list too, even if "When a call is blocked" is set to Reject. Calls that are blocked anyway
+  are rejected or silenced as usual.
+
+A schedule only adds restrictions: outside it, and for calls it lets through, the normal rules
+apply. Your blocked list keeps working, and short numbers like 112 always ring. A pause overrides
+schedules.
+
+A schedule may cross midnight, such as 22:00–07:00. Its days are the days it starts on, so a Friday
+22:00–07:00 schedule lasts until Saturday 07:00. The same start and end time means the whole day.
+Times follow the phone's clock and time zone and are checked when a call comes in, so changing the
+time, the time zone or daylight saving time doesn't need anything to be rescheduled. On the day
+the clocks go forward, the skipped hour doesn't exist; when they go back, the repeated hour counts
+twice.
+
+While a schedule is on, the main screen says so and until when. That's when stricter rules really
+stop: an all-day schedule runs until midnight (or later, if the next day is selected too), and
+schedules that follow each other count as one.
+
+Calls a schedule blocks show up in the blocked calls list as "Blocked by a schedule" and count like
+any other blocked call. Calls it silences show up there as "Silenced by a schedule", so you can see
+who called, but they often come from your contacts or your allowed list, so they don't count as
+blocked: they're left out of the statistics, the counters, the widget and the daily summary, and
+they don't get a notification.
+
 ### Pause, Quick Settings tile and widget
 
 Tap Pause on the main screen to let every call ring for 1 hour, or until you turn protection back
@@ -162,7 +199,8 @@ because CallGuard can't see when a call ends. It's off by default.
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
 - Permissions. The two that need your approval are optional, and the app asks for each only when
   you turn on a setting that needs it:
-  - `READ_CONTACTS` for "Allow only contacts", "Allow foreign contacts" and "Show the caller's country".
+  - `READ_CONTACTS` for "Allow only contacts", "Allow foreign contacts", "Show the caller's country"
+    and schedules that let contacts ring.
   - `POST_NOTIFICATIONS` (Android 13+) for "Show the caller's country" and "Notify me about
     blocked calls".
   - `RECEIVE_BOOT_COMPLETED` (granted at install) schedules the daily summary again after the
