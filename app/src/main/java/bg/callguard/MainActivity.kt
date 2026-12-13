@@ -77,7 +77,10 @@ class MainActivity : Activity() {
     /** Избраният ред от [DURATIONS] за новия запис в списъците; [DURATION_DATE] = до [durationDate]. */
     private var durationChoice = 0
     private var durationDate: LocalDate? = null
-    /** Опреснява "Остават 5 минути" и маха изтеклите записи, докато екранът е отворен. */
+    /**
+     * Опреснява списъците: когато се смени текст "Остават…" или изтече запис, и (отложено) след
+     * промяна в настройките, за да не се влиза в refreshLists() отвътре.
+     */
     private val listsTick = Runnable { refreshLists() }
     private lateinit var allowedTitle: TextView
     private lateinit var allowedBox: LinearLayout
@@ -280,7 +283,12 @@ class MainActivity : Activity() {
         refreshRecent()
         logListener = store.onLogChanged { refreshLog() }
         recentListener = store.onRecentChanged { refreshRecent() }
-        listsListener = store.onListsChanged { refreshLists() }
+        // Само отлага опресняването: store.lists() чисти изтеклите записи и слушателят се вика още докато
+        // refreshLists() чете, а повторно влизане в нея би построило редовете два пъти.
+        listsListener = store.onListsChanged {
+            allowedBox.removeCallbacks(listsTick)
+            allowedBox.post(listsTick)
+        }
         pauseListener = store.onPauseChanged { onPauseChanged() }
         // Ролята може да е дадена или отнета от настройките на телефона: плочката и уиджетът я показват.
         Protection.changed(this)
@@ -778,13 +786,16 @@ class MainActivity : Activity() {
             toast(getString(R.string.list_invalid))
             return
         }
-        if (addWithDuration(white, pattern)) listInput.text.clear()
+        if (!addWithDuration(white, pattern)) return
+        listInput.text.clear()
+        // Изборът е за въведения номер: следващият временен запис се прави нарочно, а не защото
+        // изборът е останал от предишния.
+        durationChoice = 0
+        durationDate = null
+        showDuration()
     }
 
-    /**
-     * Добавя записа за избраното време ([durationChoice]), после изборът става пак "Завинаги": временен
-     * запис се прави нарочно, а не защото изборът е останал от предишния. false, ако избраната дата е минала.
-     */
+    /** Добавя записа за избраното време ([durationChoice]). false, ако избраната дата вече е минала. */
     private fun addWithDuration(white: Boolean, pattern: String): Boolean {
         val now = System.currentTimeMillis()
         val until = newEntryUntil(now)
@@ -793,12 +804,19 @@ class MainActivity : Activity() {
             return false
         }
         store.addToList(white, pattern, until)
-        durationChoice = 0
-        durationDate = null
-        showDuration()
         refreshLists()
-        toast(addedText(white, pattern, until))
+        toast(Texts.addedToList(this, white, pattern, until))
         return true
+    }
+
+    /**
+     * От "Последни обаждания", лога и статистиката: бутоните там казват "Винаги…", затова записът е
+     * постоянен, дори ако преди е бил временен.
+     */
+    private fun addForever(white: Boolean, pattern: String) {
+        store.addToList(white, pattern)
+        refreshLists()
+        toast(Texts.addedToList(this, white, pattern, 0))
     }
 
     /** Краят на нов запис според избора: 0 = завинаги, а "До дата…" важи до края на този ден. */
@@ -811,26 +829,18 @@ class MainActivity : Activity() {
         return if (ms == 0L) 0 else now + ms
     }
 
-    private fun addedText(white: Boolean, pattern: String, until: Long): String = when {
-        until == 0L -> getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern)
-        else -> getString(if (white) R.string.list_added_allow_until else R.string.list_added_block_until, pattern, dateTime(until))
-    }
-
-    private fun dateTime(time: Long): String {
+    /** "Завинаги", "1 час" или "До 14 дек 2026": избраното време за нов запис. */
+    private fun durationLabel(): String = if (durationChoice == DURATION_DATE) {
         val locale = appLocale()
-        return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale).format(Date(time))
+        val date = durationDate?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMyyyy"), locale))
+        getString(R.string.duration_until_date, date)
+    } else {
+        getString(DURATIONS[durationChoice].first)
     }
 
     /** Бутонът "Да остане в списъка: …" и текстът на бутоните за добавяне ("Винаги…" само за завинаги). */
     private fun showDuration() {
-        val label = if (durationChoice == DURATION_DATE) {
-            val locale = appLocale()
-            val date = durationDate?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMyyyy"), locale))
-            getString(R.string.duration_until_date, date)
-        } else {
-            getString(DURATIONS[durationChoice].first)
-        }
-        listDuration.text = getString(R.string.list_duration, label)
+        listDuration.text = getString(R.string.list_duration, durationLabel())
         val forever = durationChoice == 0
         addAllow.setText(if (forever) R.string.add_allow else R.string.add_allow_temp)
         addBlock.setText(if (forever) R.string.add_block else R.string.add_block_temp)
@@ -878,10 +888,14 @@ class MainActivity : Activity() {
     private fun addCountry() {
         pickCountry(R.string.add_country_title) { country ->
             val pattern = "+${country.code}*"
+            // Държавата получава избраното време, без да го нулира: то е за въведения номер. Затова
+            // диалогът казва колко ще остане записът.
             val forever = durationChoice == 0
+            var message = getString(R.string.add_country_text, pattern)
+            if (!forever) message += "\n\n" + getString(R.string.list_duration, durationLabel())
             AlertDialog.Builder(this)
                 .setTitle(countryLabel(country))
-                .setMessage(getString(R.string.add_country_text, pattern))
+                .setMessage(message)
                 .setPositiveButton(if (forever) R.string.add_block else R.string.add_block_temp) { _, _ ->
                     addWithDuration(white = false, pattern)
                 }
@@ -902,10 +916,11 @@ class MainActivity : Activity() {
         fillList(blockedBox, lists.black, lists, now, white = false)
         // Номер, добавен в списък, излиза от "Последни обаждания", а с изтичането на записа се връща.
         showRecent()
-        // Следващото опресняване: след минута заради оставащото време или точно в края на записа.
+        // Следващото опресняване: когато се смени някой текст "Остават…" (най-късно в края на записа).
+        // Това маха и опресняването, поискано от слушателя заради чистенето в store.lists() по-горе.
         allowedBox.removeCallbacks(listsTick)
-        lists.nextExpiry()?.let { next ->
-            allowedBox.postDelayed(listsTick, (next - now + 1).coerceIn(1, LISTS_TICK_MS))
+        lists.nextTimeLeftChange(now)?.let { next ->
+            allowedBox.postDelayed(listsTick, (next - now).coerceAtLeast(1))
         }
     }
 
@@ -1064,11 +1079,7 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun addRecentToList(white: Boolean, pattern: String) {
-        store.addToList(white, pattern)
-        refreshLists()
-        toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
-    }
+    private fun addRecentToList(white: Boolean, pattern: String) = addForever(white, pattern)
 
     private fun confirmClearRecent() {
         AlertDialog.Builder(this)
@@ -1208,11 +1219,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.log_allow_title, pattern))
             .setMessage(R.string.log_allow_text)
-            .setPositiveButton(R.string.allow) { _, _ ->
-                store.addToList(true, pattern)
-                refreshLists()
-                toast(getString(R.string.list_added_allow, pattern))
-            }
+            .setPositiveButton(R.string.allow) { _, _ -> addForever(white = true, pattern) }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
@@ -1310,9 +1317,5 @@ class MainActivity : Activity() {
         )
 
         /** Редът "До дата…" след [DURATIONS]. */
-        private val DURATION_DATE = DURATIONS.size
-
-        /** Колко често се опреснява времето, което остава на временните записи. */
-        private const val LISTS_TICK_MS = 60_000L
-    }
+        private val DURATION_DATE = DURATIONS.size    }
 }

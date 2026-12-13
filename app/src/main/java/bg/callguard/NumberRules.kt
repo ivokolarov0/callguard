@@ -71,6 +71,9 @@ data class NumberLists(
     /** Най-ранният край на временен запис или null, ако няма временни. */
     fun nextExpiry(): Long? = expires.values.minOrNull()
 
+    /** Кога ще се смени някой текст "Остават…" ([TimeLeft.nextChange]) или null, ако няма временни записи. */
+    fun nextTimeLeftChange(now: Long): Long? = expires.values.minOfOrNull { TimeLeft.nextChange(it, now) }
+
     /** [expires] като редове "край\tзапис" за SharedPreferences. Записи, които не са в списъците, отпадат. */
     fun serializeExpires(): Set<String> =
         expires.filterKeys { it in white || it in black }.mapTo(HashSet()) { (pattern, until) -> "$until\t$pattern" }
@@ -94,16 +97,48 @@ data class TimeLeft(val amount: Int, val unit: Unit) {
         private const val HOUR = 60 * MINUTE
         private const val DAY = 24 * HOUR
 
-        /** До час: в минути; до 2 дни: в часове; иначе в дни. Изтеклият запис е "1 минута". */
+        /** Над толкова остатъкът е в дни: запис "за 1 ден" показва "1 ден", а не "24 часа". */
+        private const val DAYS_ABOVE = 23 * HOUR
+
+        /** До час: в минути; до [DAYS_ABOVE]: в часове; иначе в дни. Изтеклият запис е "1 минута". */
         fun of(until: Long, now: Long): TimeLeft {
             val left = (until - now).coerceAtLeast(1)
-            fun up(unit: Long) = ((left + unit - 1) / unit).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            return when {
-                left <= HOUR -> TimeLeft(up(MINUTE), Unit.MINUTES)
-                left <= 2 * DAY -> TimeLeft(up(HOUR), Unit.HOURS)
-                else -> TimeLeft(up(DAY), Unit.DAYS)
-            }
+            val unit = unitFor(left)
+            return TimeLeft(up(left, unitMs(unit)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), unit)
         }
+
+        /**
+         * Мигът, в който текстът от [of] ще се смени (с една единица надолу или към по-малка единица).
+         * Най-късно е [until]. Екранът се опреснява тогава, а не през минута.
+         */
+        fun nextChange(until: Long, now: Long): Long {
+            val left = until - now
+            if (left <= 0) return now
+            val unit = unitFor(left)
+            val ms = unitMs(unit)
+            var delay = left - (up(left, ms) - 1) * ms
+            val below = when (unit) {
+                Unit.DAYS -> DAYS_ABOVE
+                Unit.HOURS -> HOUR
+                Unit.MINUTES -> 0
+            }
+            delay = minOf(delay, left - below)
+            return now + delay
+        }
+
+        private fun unitFor(left: Long) = when {
+            left <= HOUR -> Unit.MINUTES
+            left <= DAYS_ABOVE -> Unit.HOURS
+            else -> Unit.DAYS
+        }
+
+        private fun unitMs(unit: Unit) = when (unit) {
+            Unit.MINUTES -> MINUTE
+            Unit.HOURS -> HOUR
+            Unit.DAYS -> DAY
+        }
+
+        private fun up(left: Long, unit: Long) = (left + unit - 1) / unit
     }
 }
 
