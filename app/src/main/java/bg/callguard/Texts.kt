@@ -56,6 +56,8 @@ object Texts {
         Reason.NOT_CONTACT -> R.string.reason_not_contact
         Reason.ERROR -> R.string.reason_error
         Reason.PAUSED -> R.string.reason_paused
+        Reason.SCHEDULE -> R.string.reason_schedule
+        Reason.SCHEDULE_SILENCED -> R.string.reason_schedule_silenced
     }
 
     private const val LEGACY_HIDDEN = "скрит номер"

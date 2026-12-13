@@ -8,6 +8,7 @@ import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -37,6 +38,7 @@ class Store(context: Context) {
             showCountry = prefs.getBoolean(K_SHOW_COUNTRY, false),
             onlyContacts = prefs.getBoolean(K_ONLY_CONTACTS, false),
             paused = pausedUntil != 0L,
+            schedule = Schedules.modes(schedules, LocalDateTime.now()),
         )
         set(value) {
             prefs.edit()
@@ -117,6 +119,14 @@ class Store(context: Context) {
         }
         set(value) = prefs.edit().putLong(K_PAUSED_UNTIL, value).apply()
 
+    /**
+     * Графиците с по-строги правила. Не трябва аларма: активните се смятат при всяко обаждане по
+     * местния час ([LocalDateTime.now]), затова смяната на часа или часовата зона не ги обърква.
+     */
+    var schedules: List<Schedule>
+        get() = Schedules.parse(prefs.getString(K_SCHEDULES, null))
+        set(value) = prefs.edit().putString(K_SCHEDULES, Schedules.serialize(value)).apply()
+
     /** Отвореният екран следи паузата: плочката в бързите настройки я сменя и над него. */
     fun onPauseChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_PAUSED_UNTIL) listener() }
@@ -196,9 +206,13 @@ class Store(context: Context) {
             .apply()
     }
 
-    fun addBlocked(number: String, reason: String) = synchronized(LOCK) {
+    /**
+     * Записва обаждането в лога. С [count] = false (заглушено от график, [Reason.SCHEDULE_SILENCED])
+     * то не влиза в статистиката и общия брояч, а от тях и в уиджета и дневното обобщение.
+     */
+    fun addBlocked(number: String, reason: String, count: Boolean = true) = synchronized(LOCK) {
         val before = read()
-        val total = totalOr(before.size) + 1
+        val total = totalOr(counted(before)) + if (count) 1 else 0
         // Статистиката се зарежда преди записа в лога: ако файлът ѝ още липсва, тя се попълва от
         // лога, без новото обаждане, което се добавя веднага след това. Грешка в нея не бива да
         // спре лога, общия брояч и опресняването на екрана.
@@ -206,10 +220,13 @@ class Store(context: Context) {
         val entry = Entry(System.currentTimeMillis(), number, reason)
         val entries = (before + entry).takeLast(MAX)
         writeAtomic(logFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
-        if (stats != null) statsStep { writeStats(stats.withEntry(entry, home())) }
+        if (stats != null && count) statsStep { writeStats(stats.withEntry(entry, home())) }
         prefs.edit().putLong(K_TOTAL, total).apply()
         touchLog()
     }
+
+    /** Записите в лога, които се броят: без заглушените от график. */
+    private fun counted(log: List<Entry>): Int = log.count { it.reason != Reason.SCHEDULE_SILENCED.name }
 
     private fun <T> statsStep(block: () -> T): T? = try {
         block()
@@ -238,7 +255,7 @@ class Store(context: Context) {
             Log.w(TAG, "unreadable statistics file, keeping a copy and rebuilding from the log")
             statsFile.copyTo(File(statsFile.path + ".bad"), overwrite = true)
         }
-        val entries = log ?: read()
+        val entries = (log ?: read()).filter { it.reason != Reason.SCHEDULE_SILENCED.name }
         val home = home()
         val seeded = entries.fold(Stats(entries.firstOrNull()?.time ?: System.currentTimeMillis())) { s, e -> s.withEntry(e, home) }
         writeStats(seeded)
@@ -265,7 +282,7 @@ class Store(context: Context) {
     /** Колко обаждания са блокирани общо. Не се ограничава до [MAX] и не се нулира от [clear]. */
     fun totalBlocked(): Long = synchronized(LOCK) {
         // Лога четем само при версии без брояч, иначе стига стойността в настройките.
-        if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else read().size.toLong()
+        if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else counted(read()).toLong()
     }
 
     /** Версиите до 1.2 нямат брояч: тогава започваме от броя записи в лога. */
@@ -297,7 +314,7 @@ class Store(context: Context) {
     /** Изтрива списъка, но пази общия брояч и статистиката (записва ги, ако още ги няма). */
     fun clear() = synchronized(LOCK) {
         val log = read()
-        prefs.edit().putLong(K_TOTAL, totalOr(log.size)).apply()
+        prefs.edit().putLong(K_TOTAL, totalOr(counted(log))).apply()
         statsStep { readStats(log) }
         logFile.delete()
         touchLog()
@@ -365,6 +382,7 @@ class Store(context: Context) {
         private const val K_NOTIFY = "notify_mode"
         private const val K_BLOCK_ACTION = "block_action"
         private const val K_PAUSED_UNTIL = "paused_until"
+        private const val K_SCHEDULES = "schedules"
         private const val K_SUMMARY_TIME = "summary_minutes"
         private const val K_SUMMARY_BASE = "summary_base_total"
         private const val K_SUMMARY_SINCE = "summary_since"
