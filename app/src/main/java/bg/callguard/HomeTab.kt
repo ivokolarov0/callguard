@@ -18,6 +18,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Date
 
@@ -57,8 +58,14 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     private var pauseListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     /** Паузата за час свършва сама, без запис в настройките: тогава картата се опреснява оттук. */
     private val pauseEnded = Runnable { a.pauseChanged() }
+    /** Графиците почват и свършват без запис в настройките: докато екранът е отворен, проверяваме всяка минута. */
+    private val scheduleTick = Runnable { a.scheduleTick() }
     private val dateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = showStats()
+        override fun onReceive(context: Context, intent: Intent) {
+            showStats()
+            // Смяна на часа или часовата зона може да включи или изключи график.
+            a.scheduleTick()
+        }
     }
     private var scrollToLogPending = false
 
@@ -91,6 +98,7 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         pauseListener?.let { store.removeListener(it) }
         pauseListener = null
         statusCard.removeCallbacks(pauseEnded)
+        statusCard.removeCallbacks(scheduleTick)
         a.unregisterReceiver(dateReceiver)
     }
 
@@ -105,6 +113,8 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         val role = a.hasRole()
         val until = if (role) store.pausedUntil else 0L
         val on = role && until == 0L
+        val schedules = store.schedules
+        val schedule = if (on) Schedules.shown(Schedules.active(schedules, LocalDateTime.now())) else null
         val fg = a.getColor(if (on) R.color.on_primary_container else R.color.on_warning_container)
         statusCard.setBackgroundResource(if (on) R.drawable.bg_status_on else R.drawable.bg_status_off)
         statusIcon.setImageResource(if (on) R.drawable.ic_shield_check else R.drawable.ic_shield_alert)
@@ -115,12 +125,14 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         statusTitle.setText(
             when {
                 !role -> R.string.status_off_title
+                schedule != null -> R.string.status_schedule_title
                 on -> R.string.status_on_title
                 else -> R.string.status_paused_title
             },
         )
         statusText.text = when {
             !role -> a.getString(R.string.status_off_text)
+            schedule != null -> scheduleStatus(schedules, schedule.mode)
             on -> a.getString(R.string.status_on_text)
             until == Protection.FOREVER -> a.getString(R.string.status_paused_text)
             else -> a.getString(R.string.status_paused_until, Protection.time(a, until))
@@ -132,6 +144,43 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         if (until != 0L && until != Protection.FOREVER) {
             statusCard.postDelayed(pauseEnded, (until - System.currentTimeMillis()).coerceAtLeast(0) + 500)
         }
+        statusCard.removeCallbacks(scheduleTick)
+        if (schedules.isNotEmpty()) {
+            // Малко след началото на следващата минута: графиците са с точност до минута.
+            val now = System.currentTimeMillis()
+            statusCard.postDelayed(scheduleTick, MINUTE_MS - now % MINUTE_MS + 500)
+        }
+    }
+
+    /**
+     * "До 07:00 звънят само…" с истинския край на режима: при цял ден или графици един след друг той
+     * не е краят на един график. Ако е друг ден, с деня ("До пн 00:00"); ако не свършва, без час.
+     */
+    private fun scheduleStatus(schedules: List<Schedule>, mode: ScheduleMode): String {
+        val now = LocalDateTime.now()
+        val until = Schedules.activeUntil(schedules, mode, now)
+            ?: return a.getString(
+                when (mode) {
+                    ScheduleMode.LIST_AND_CONTACTS -> R.string.status_schedule_contacts_always
+                    ScheduleMode.ALLOWED_LIST -> R.string.status_schedule_allowed_always
+                    ScheduleMode.SILENCE_ALL -> R.string.status_schedule_silence_always
+                },
+            )
+        val time = if (until.toLocalDate() == now.toLocalDate()) {
+            formatTime(a, until.hour * 60 + until.minute)
+        } else {
+            // Скелет с деня и часа по формата на телефона (12/24 часа).
+            val skeleton = "EEE" + if (DateFormat.is24HourFormat(a)) "Hmm" else "hmm"
+            until.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(a.appLocale(), skeleton), a.appLocale()))
+        }
+        return a.getString(
+            when (mode) {
+                ScheduleMode.LIST_AND_CONTACTS -> R.string.status_schedule_contacts
+                ScheduleMode.ALLOWED_LIST -> R.string.status_schedule_allowed
+                ScheduleMode.SILENCE_ALL -> R.string.status_schedule_silence
+            },
+            time,
+        )
     }
 
     private fun choosePause() {
@@ -182,7 +231,9 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             // При скрит номер причината е същата като заглавието, затова показваме само часа.
             row.findViewById<TextView>(R.id.detail).text =
                 if (hidden) time else "${Texts.logReason(a, e.reason, home)} · $time"
-            val pattern = if (hidden) null else NumberRules.listPattern(e.number, home)
+            // Заглушен от графика номер не би звъннал и от белия списък: "Винаги пускай" само би объркало.
+            val silenced = e.reason == Reason.SCHEDULE_SILENCED.name
+            val pattern = if (hidden || silenced) null else NumberRules.listPattern(e.number, home)
             if (pattern != null) row.setOnClickListener { a.confirmAllow(pattern) }
             logBox.addView(row)
         }
@@ -309,5 +360,6 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         const val LOG_ROWS = 50
         const val TOP_ROWS = 5
         const val STATE_STATS_DAYS = "stats_days"
+        const val MINUTE_MS = 60_000L
     }
 }

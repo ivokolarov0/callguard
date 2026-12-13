@@ -205,6 +205,17 @@ class MainActivity : Activity() {
         settingsTab.hideCheckResult()
     }
 
+    /** Добавен, променен или премахнат график: картата в "Начало" казва дали и до кога важи. */
+    fun schedulesChanged() {
+        homeTab.refreshStatus()
+    }
+
+    /** Всяка минута, докато има графици, и при смяна на часа: картата и "Активен сега" в "Настройки". */
+    fun scheduleTick() {
+        homeTab.refreshStatus()
+        settingsTab.showSchedules()
+    }
+
     /** Екранът се опреснява от слушателя на списъците (onResume), а не оттук, за да не се рисува два пъти. */
     fun addToList(white: Boolean, pattern: String) {
         store.addToList(white, pattern)

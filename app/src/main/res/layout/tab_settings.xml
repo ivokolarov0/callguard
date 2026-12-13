@@ -307,6 +307,36 @@
                 android:visibility="gone" />
         </LinearLayout>
 
+        <!-- Графици: по-строги правила в определени часове -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="@string/schedules_title" />
+
+            <TextView
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/schedules_desc" />
+
+            <LinearLayout
+                android:id="@+id/schedulesBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/addSchedule"
+                style="@style/Btn.Text"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/schedule_add" />
+        </LinearLayout>
+
         <!-- Бял и черен списък -->
         <LinearLayout style="@style/Card">
 
