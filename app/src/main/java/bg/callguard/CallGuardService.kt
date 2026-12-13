@@ -80,7 +80,13 @@ class CallGuardService : CallScreeningService() {
             if (!verdict.allow) {
                 try {
                     // Причината се пази като код, а скритият номер като "", за да се показват на избрания език.
-                    Store(this).addBlocked(number?.trim().orEmpty(), verdict.reason.name)
+                    // При черния списък и записът, заради който е блокиран: до обаждането се вижда неговата бележка.
+                    val pattern = if (verdict.reason == Reason.BLACKLIST) {
+                        NumberRules.matchingPattern(number, home, lists.black).orEmpty()
+                    } else {
+                        ""
+                    }
+                    Store(this).addBlocked(number?.trim().orEmpty(), verdict.reason.name, pattern)
                 } catch (e: Exception) {
                     Log.w(TAG, "could not write the blocked-calls log", e)
                 }

@@ -20,15 +20,20 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
 import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
 import android.text.TextWatcher
 import android.text.format.DateFormat
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -69,6 +74,10 @@ class MainActivity : Activity() {
     private lateinit var blockActionValue: TextView
     private lateinit var blockedNotifyHint: TextView
     private lateinit var listInput: EditText
+    private lateinit var listNote: EditText
+    private lateinit var listSearch: EditText
+    /** true, докато търсенето се сменя от кода ([setSearch]): тогава слушателят му не опреснява списъците. */
+    private var searchQuiet = false
     private lateinit var allowedTitle: TextView
     private lateinit var allowedBox: LinearLayout
     private lateinit var blockedTitle: TextView
@@ -148,6 +157,8 @@ class MainActivity : Activity() {
         blockActionValue = findViewById(R.id.blockActionValue)
         blockedNotifyHint = findViewById(R.id.blockedNotifyHint)
         listInput = findViewById(R.id.listInput)
+        listNote = findViewById(R.id.listNote)
+        listSearch = findViewById(R.id.listSearch)
         allowedTitle = findViewById(R.id.allowedTitle)
         allowedBox = findViewById(R.id.allowedBox)
         blockedTitle = findViewById(R.id.blockedTitle)
@@ -221,6 +232,13 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
         findViewById<View>(R.id.addBlock).setOnClickListener { addToList(white = false) }
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
+        listSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (!searchQuiet) refreshLists()
+            }
+        })
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
         clearRecent.setOnClickListener { confirmClearRecent() }
@@ -261,7 +279,11 @@ class MainActivity : Activity() {
         refreshRecent()
         logListener = store.onLogChanged { refreshLog() }
         recentListener = store.onRecentChanged { refreshRecent() }
-        listsListener = store.onListsChanged { refreshLists() }
+        listsListener = store.onListsChanged {
+            refreshLists()
+            // Бележката до блокираните обаждания идва от записа в списъка.
+            refreshLog()
+        }
         pauseListener = store.onPauseChanged { onPauseChanged() }
         // Ролята може да е дадена или отнета от настройките на телефона: плочката и уиджетът я показват.
         Protection.changed(this)
@@ -756,10 +778,33 @@ class MainActivity : Activity() {
             toast(getString(R.string.list_invalid))
             return
         }
-        store.addToList(white, pattern)
+        store.addToList(white, pattern, takeNote())
         listInput.text.clear()
+        showAdded(white, pattern)
+    }
+
+    /** Бележката от полето, което после се изчиства. Празното поле не трие бележката на номер, който вече е в списък. */
+    private fun takeNote(): String? {
+        val note = listNote.text.toString().takeIf { it.isNotBlank() }
+        listNote.text.clear()
+        return note
+    }
+
+    /** След добавяне: търсенето се изчиства, иначе новият запис може да не се види. */
+    private fun showAdded(white: Boolean, pattern: String) {
+        if (listSearch.text.isNotEmpty()) setSearch("")
         refreshLists()
         toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+    }
+
+    /** Сменя търсенето, без слушателят му да опресни списъците сам: това го прави този, който го вика. */
+    private fun setSearch(text: String) {
+        searchQuiet = true
+        try {
+            listSearch.setText(text)
+        } finally {
+            searchQuiet = false
+        }
     }
 
     /** Цяла държава като префикс (+44*): избор от списъка, после в кой списък да отиде. */
@@ -767,9 +812,8 @@ class MainActivity : Activity() {
         pickCountry(R.string.add_country_title) { country ->
             val pattern = "+${country.code}*"
             fun add(white: Boolean) {
-                store.addToList(white, pattern)
-                refreshLists()
-                toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+                store.addToList(white, pattern, takeNote())
+                showAdded(white, pattern)
             }
             AlertDialog.Builder(this)
                 .setTitle(countryLabel(country))
@@ -782,34 +826,59 @@ class MainActivity : Activity() {
     }
 
     private fun refreshLists() {
-        val lists = store.lists()
-        allowedTitle.text = getString(R.string.list_allowed, lists.white.size)
-        blockedTitle.text = getString(R.string.list_blocked, lists.black.size)
-        fillList(allowedBox, lists.white, white = true)
-        fillList(blockedBox, lists.black, white = false)
+        val entries = store.listEntries()
+        val white = entries.filter { it.white }
+        val black = entries.filter { !it.white }
+        allowedTitle.text = getString(R.string.list_allowed, white.size)
+        blockedTitle.text = getString(R.string.list_blocked, black.size)
+        // Търсенето се появява, щом списъците станат дълги. Ако се скрие (след триене), не бива да филтрира.
+        val searchable = entries.size >= SEARCH_FROM
+        if (!searchable && listSearch.text.isNotEmpty()) setSearch("")
+        listSearch.visibility = if (searchable) View.VISIBLE else View.GONE
+        val query = listSearch.text.toString().trim()
+        val home = home()
+        val locale = appLocale()
+        fun shown(list: List<ListEntry>) = list.filter { ListEntries.matches(it, query, home, locale) }
+        fillList(allowedBox, shown(white), white = true, filtered = query.isNotEmpty())
+        fillList(blockedBox, shown(black), white = false, filtered = query.isNotEmpty())
         // Номер, добавен в списък, излиза от "Последни обаждания".
         showRecent()
     }
 
-    private fun fillList(box: LinearLayout, entries: Set<String>, white: Boolean) {
+    private fun fillList(box: LinearLayout, entries: List<ListEntry>, white: Boolean, filtered: Boolean) {
         box.removeAllViews()
         if (entries.isEmpty()) {
             box.addView(TextView(this).apply {
                 setTextAppearance(R.style.Text_Caption)
-                setText(R.string.list_empty)
+                setText(if (filtered) R.string.list_no_matches else R.string.list_empty)
                 setPadding(0, px(6), 0, px(6))
             })
             return
         }
         val home = home()
-        for (pattern in entries.sorted()) {
+        for (entry in entries.sortedBy { it.pattern }) {
+            val pattern = entry.pattern
             val row = layoutInflater.inflate(R.layout.item_list_entry, box, false)
             row.findViewById<View>(R.id.dot).setBackgroundResource(if (white) R.drawable.dot_allow else R.drawable.dot_block)
             row.findViewById<TextView>(R.id.number).text = pattern
-            Countries.forNumber(pattern.removeSuffix("*"), preferred = home)?.let { country ->
-                row.findViewById<TextView>(R.id.country).apply {
-                    text = "${Countries.flag(country.iso)} ${countryName(country)}"
+            // "Зъболекар · 🇧🇬 България": бележката първа, защото по нея се разпознава номерът.
+            val country = Countries.forNumber(pattern.removeSuffix("*"), preferred = home)
+                ?.let { "${Countries.flag(it.iso)} ${countryName(it)}" }
+            val detail = listOfNotNull(entry.note.takeIf { it.isNotEmpty() }, country).joinToString(" · ")
+            if (detail.isNotEmpty()) {
+                row.findViewById<TextView>(R.id.detail).apply {
+                    text = detail
                     visibility = View.VISIBLE
+                }
+            }
+            row.contentDescription = listOfNotNull(pattern, detail.takeIf { it.isNotEmpty() }).joinToString(", ")
+            row.setOnClickListener { editNote(entry) }
+            // TalkBack казва "Промени бележката за …" вместо общото "докоснете два пъти, за да активирате".
+            val editLabel = getString(R.string.list_note_edit_desc, pattern)
+            row.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, editLabel))
                 }
             }
             row.findViewById<View>(R.id.remove).apply {
@@ -818,6 +887,37 @@ class MainActivity : Activity() {
             }
             box.addView(row)
         }
+    }
+
+    /** Диалог за бележката на записа. Празна бележка я маха. */
+    private fun editNote(entry: ListEntry) {
+        val input = EditText(this).apply {
+            setText(entry.note)
+            setSelection(text.length)
+            hint = getString(R.string.list_note_edit_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(InputFilter.LengthFilter(ListEntries.NOTE_MAX))
+            isSingleLine = true
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(px(20), px(8), px(20), 0)
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.list_note_title, entry.pattern))
+            .setView(box)
+            .setPositiveButton(R.string.save) { _, _ ->
+                // Записът може да е преместен в другия списък или махнат, докато диалогът е бил отворен.
+                if (!store.setNote(entry.pattern, input.text.toString())) toast(getString(R.string.list_note_gone, entry.pattern))
+                refreshLists()
+                checkResult.visibility = View.GONE
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        // Клавиатурата да се отвори веднага: диалогът е само за това поле.
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        input.requestFocus()
     }
 
     private fun confirmRemove(white: Boolean, pattern: String) {
@@ -838,21 +938,37 @@ class MainActivity : Activity() {
         val number = checkInput.text.toString()
         if (number.isBlank()) return
         val settings = store.settings
-        val lists = store.lists()
+        val entries = store.listEntries()
+        val lists = ListEntries.toLists(entries)
         // Търсенето в контактите е I/O: правим го във фонова нишка, както при истинско обаждане.
         io.execute {
             val found = if (NumberRules.needsContactCheck(number, settings, lists)) Contacts.lookup(this, number) else false
             val v = NumberRules.decide(number, found == true, settings, lists, contactsReadable = found != null)
-            runOnUiThread { if (!isDestroyed) showCheckResult(v, settings.home) }
+            val note = listNote(number, v.reason, settings.home, entries)
+            runOnUiThread { if (!isDestroyed) showCheckResult(v, settings.home, note) }
         }
     }
 
-    private fun showCheckResult(v: Verdict, home: Country) {
+    private fun showCheckResult(v: Verdict, home: Country, note: String?) {
         checkResult.visibility = View.VISIBLE
         checkResult.setBackgroundResource(if (v.allow) R.drawable.bg_pill_allow else R.drawable.bg_pill_block)
         checkResult.setTextColor(getColor(if (v.allow) R.color.on_primary_container else R.color.on_danger_container))
-        checkResult.text = getString(if (v.allow) R.string.check_allow else R.string.check_block) +
-            " · " + reasonText(v.reason, home)
+        checkResult.text = listOfNotNull(
+            getString(if (v.allow) R.string.check_allow else R.string.check_block),
+            reasonText(v.reason, home),
+            note,
+        ).joinToString(" · ")
+    }
+
+    /** Бележката на записа от списъка, заради който е взето решението, ако има такава. */
+    private fun listNote(number: String, reason: Reason, home: Country, entries: List<ListEntry>): String? {
+        val white = when (reason) {
+            Reason.WHITELIST -> true
+            Reason.BLACKLIST -> false
+            else -> return null
+        }
+        val list = entries.filter { it.white == white }.mapTo(HashSet()) { it.pattern }
+        return ListEntries.noteOf(entries, white, NumberRules.matchingPattern(number, home, list))
     }
 
     // --- Блокирани обаждания ---------------------------------------------------------------
@@ -933,8 +1049,7 @@ class MainActivity : Activity() {
 
     private fun addRecentToList(white: Boolean, pattern: String) {
         store.addToList(white, pattern)
-        refreshLists()
-        toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+        showAdded(white, pattern)
     }
 
     private fun confirmClearRecent() {
@@ -1044,14 +1159,24 @@ class MainActivity : Activity() {
         val locale = appLocale()
         val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale)
         val home = home()
+        val listEntries = store.listEntries()
         logBox.removeAllViews()
         for (e in entries.take(LOG_ROWS)) {
             val row = layoutInflater.inflate(R.layout.item_blocked, logBox, false)
             val hidden = Texts.isHidden(e.number)
             val time = format.format(Date(e.time))
             row.findViewById<TextView>(R.id.number).text = if (hidden) getString(R.string.hidden_number) else e.number
-            // При скрит номер причината е същата като заглавието, затова показваме само часа.
-            row.findViewById<TextView>(R.id.detail).text = if (hidden) time else "${logReasonText(e.reason, home)} · $time"
+            // При скрит номер причината е същата като заглавието, затова показваме само часа. При
+            // черния списък и бележката на записа, който го е блокирал, ако още е там:
+            // "В черния списък · Зъболекар · 14:05". Записите отпреди бележките не пазят кой запис е
+            // бил: за тях се търси сегашният.
+            val note = when {
+                hidden -> null
+                e.pattern.isNotEmpty() -> ListEntries.noteOf(listEntries, white = false, pattern = e.pattern)
+                else -> Reason.of(e.reason)?.let { listNote(e.number, it, home, listEntries) }
+            }
+            row.findViewById<TextView>(R.id.detail).text =
+                if (hidden) time else listOfNotNull(logReasonText(e.reason, home), note, time).joinToString(" · ")
             val pattern = if (hidden) null else NumberRules.listPattern(e.number, home)
             if (pattern != null) row.setOnClickListener { confirmAllow(pattern) }
             logBox.addView(row)
@@ -1077,8 +1202,7 @@ class MainActivity : Activity() {
             .setMessage(R.string.log_allow_text)
             .setPositiveButton(R.string.allow) { _, _ ->
                 store.addToList(true, pattern)
-                refreshLists()
-                toast(getString(R.string.list_added_allow, pattern))
+                showAdded(white = true, pattern)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -1158,6 +1282,8 @@ class MainActivity : Activity() {
         private const val ROLE_DIALOG_SKIPPED_MS = 500L
         private const val PERMISSION_DIALOG_SKIPPED_MS = 500L
         private const val TOP_ROWS = 5
+        /** От толкова записа в двата списъка заедно над тях се появява търсене. */
+        private const val SEARCH_FROM = 8
         private const val STATE_STATS_DAYS = "stats_days"
         private const val STATE_CONTACTS_ASKED_AT = "contacts_asked_at"
         private const val STATE_CONTACTS_ASKED_BY = "contacts_asked_by"

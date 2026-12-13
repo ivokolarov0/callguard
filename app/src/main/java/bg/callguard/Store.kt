@@ -18,7 +18,11 @@ import java.util.Locale
  */
 class Store(context: Context) {
 
-    data class Entry(val time: Long, val number: String, val reason: String)
+    /**
+     * [pattern]: записът от черния списък, заради който е блокирано обаждането, за да се покаже
+     * бележката точно на него. Празен при другите причини и в записите отпреди бележките.
+     */
+    data class Entry(val time: Long, val number: String, val reason: String, val pattern: String = "")
 
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("callguard", Context.MODE_PRIVATE)
@@ -153,36 +157,67 @@ class Store(context: Context) {
         Summary((total - base).coerceAtLeast(0), since)
     }
 
-    fun lists(): NumberLists = NumberLists(
-        white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
-        black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
-    )
+    fun lists(): NumberLists = ListEntries.toLists(listEntries())
 
-    /** Добавя записа в единия списък и го маха от другия, ако е бил там. */
-    fun addToList(white: Boolean, pattern: String) = synchronized(LOCK) {
-        val (key, otherKey) = if (white) K_WHITE to K_BLACK else K_BLACK to K_WHITE
-        // Наборът от getStringSet не бива да се променя, затова работим с копия.
-        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { add(pattern) }
-        val other = HashSet(prefs.getStringSet(otherKey, null) ?: emptySet()).apply { remove(pattern) }
-        prefs.edit().putStringSet(key, list).putStringSet(otherKey, other).apply()
+    /** Записите от двата списъка с бележките им ([ListEntries]). */
+    fun listEntries(): List<ListEntry> = synchronized(LOCK) {
+        prefs.getString(K_ENTRIES, null)?.let { return ListEntries.parse(it) }
+        // Версиите до 1.8 пазят списъците като два набора без бележки: прехвърляме ги веднъж.
+        val migrated = ListEntries.fromSets(
+            white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
+            black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
+        )
+        prefs.edit().putString(K_ENTRIES, ListEntries.serialize(migrated)).apply()
+        migrated
     }
 
-    fun removeFromList(white: Boolean, pattern: String) = synchronized(LOCK) {
-        val key = if (white) K_WHITE else K_BLACK
-        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { remove(pattern) }
-        prefs.edit().putStringSet(key, list).apply()
+    /**
+     * Записва списъците и в старите два набора: ако се инсталира пак версия до 1.8, тя ги чете оттам
+     * и не остава с празни списъци (губят се само бележките).
+     */
+    private fun editLists(change: (List<ListEntry>) -> List<ListEntry>) = synchronized(LOCK) {
+        val entries = change(listEntries())
+        val lists = ListEntries.toLists(entries)
+        prefs.edit()
+            .putString(K_ENTRIES, ListEntries.serialize(entries))
+            .putStringSet(K_WHITE, lists.white)
+            .putStringSet(K_BLACK, lists.black)
+            .apply()
     }
 
-    fun addBlocked(number: String, reason: String) = synchronized(LOCK) {
+    /**
+     * Добавя записа в единия списък и го маха от другия, ако е бил там. Без бележка ([note] = null)
+     * остава досегашната, ако записът вече е бил в някой списък.
+     */
+    fun addToList(white: Boolean, pattern: String, note: String? = null) =
+        editLists { ListEntries.put(it, white, pattern, note) }
+
+    fun removeFromList(white: Boolean, pattern: String) = editLists { ListEntries.remove(it, white, pattern) }
+
+    /**
+     * Бележката на записа, в който от двата списъка да е сега (може да е преместен, докато диалогът е
+     * бил отворен). Празна бележка я маха. false, ако записът вече не е в списъците.
+     */
+    fun setNote(pattern: String, note: String): Boolean = synchronized(LOCK) {
+        if (listEntries().none { it.pattern == pattern }) return false
+        editLists { ListEntries.setNote(it, pattern, note) }
+        true
+    }
+
+    fun addBlocked(number: String, reason: String, pattern: String = "") = synchronized(LOCK) {
         val before = read()
         val total = totalOr(before.size) + 1
         // Статистиката се зарежда преди записа в лога: ако файлът ѝ още липсва, тя се попълва от
         // лога, без новото обаждане, което се добавя веднага след това. Грешка в нея не бива да
         // спре лога, общия брояч и опресняването на екрана.
         val stats = statsStep { readStats(before) }
-        val entry = Entry(System.currentTimeMillis(), number, reason)
+        val entry = Entry(System.currentTimeMillis(), number, reason, pattern)
         val entries = (before + entry).takeLast(MAX)
-        writeAtomic(logFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
+        // Четвъртата колона (записът от списъка) старите версии не четат, затова не им пречи.
+        writeAtomic(logFile, entries.joinToString("") { e ->
+            val extra = if (e.pattern.isEmpty()) "" else "\t${clean(e.pattern)}"
+            "${e.time}\t${clean(e.number)}\t${clean(e.reason)}$extra\n"
+        })
         if (stats != null) statsStep { writeStats(stats.withEntry(entry, home())) }
         prefs.edit().putLong(K_TOTAL, total).apply()
         touchLog()
@@ -258,7 +293,7 @@ class Store(context: Context) {
 
     /** Списъците може да се сменят и извън екрана: от бутона "Пускай този номер" в известие. */
     fun onListsChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
-        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK) listener() }
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_ENTRIES) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
@@ -312,7 +347,7 @@ class Store(context: Context) {
         return file.readLines().mapNotNull { line ->
             val p = line.split('\t')
             val time = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-            if (p.size < 3) null else Entry(time, p[1], p[2])
+            if (p.size < 3) null else Entry(time, p[1], p[2], p.getOrNull(3).orEmpty())
         }
     }
 
@@ -336,8 +371,10 @@ class Store(context: Context) {
         private const val K_LOG_VERSION = "log_version"
         private const val K_RECENT_VERSION = "recent_version"
         private const val K_TOTAL = "total_blocked"
+        /** Списъците във формата на версиите до 1.8, без бележки: четат се от [K_ENTRIES], тук само се пазят копия. */
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
+        private const val K_ENTRIES = "list_entries"
         private const val K_NOTIFY = "notify_mode"
         private const val K_BLOCK_ACTION = "block_action"
         private const val K_PAUSED_UNTIL = "paused_until"

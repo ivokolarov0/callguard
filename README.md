@@ -88,6 +88,11 @@ You add entries yourself in the app, under "Your lists". An entry is either one 
 "Add a whole country" lets you pick a country from the list and add its code as a prefix
 (`+43*` for Austria) to either list. Each entry shows the country it belongs to.
 
+You can give an entry a short note, such as "dentist" or "energy company robocall", when you add it,
+or later by tapping it. The note is shown under the number, next to a blocked call that the entry
+blocked, and in the result of "Check a number". Once the lists get long, a search box above them
+finds entries by number or by note.
+
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
 

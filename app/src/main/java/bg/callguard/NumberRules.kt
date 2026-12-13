@@ -183,6 +183,16 @@ object NumberRules {
         return null
     }
 
+    /**
+     * Записът от [list], който съвпада с номера: най-конкретният, както при решението. null, ако няма.
+     * По него се показва бележката до блокираното обаждане и до резултата от "Провери номер".
+     */
+    fun matchingPattern(raw: String?, home: Country, list: Set<String>): String? {
+        val number = canonical(raw, home)
+        if (number.isEmpty()) return null
+        return list.map { it to matchScore(it, number) }.filter { it.second >= 0 }.maxByOrNull { it.second }?.first
+    }
+
     /** Номерът е в белия или черния списък, като точен номер или по префикс. */
     fun isListed(raw: String?, home: Country, lists: NumberLists): Boolean {
         val number = canonical(raw, home)
