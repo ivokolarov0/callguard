@@ -88,6 +88,12 @@ You add entries yourself in the app, under "Your lists". An entry is either one 
 "Add a whole country" lets you pick a country from the list and add its code as a prefix
 (`+43*` for Austria) to either list. Each entry shows the country it belongs to.
 
+An entry can also be temporary. Before adding it, set "Keep in the list" to 1 hour, 1 day, 1 week,
+30 days or a date of your choice (the entry then lasts until the end of that day). For example, allow a
+delivery driver's number for an hour, or block a number for 30 days. The list shows how much time an
+entry has left. When the time is up, the entry stops matching straight away and disappears from the list.
+Adding the same entry again replaces its end time, so you can make a temporary entry permanent.
+
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
 

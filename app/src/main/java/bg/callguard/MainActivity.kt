@@ -3,6 +3,7 @@ package bg.callguard
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
@@ -39,6 +40,7 @@ import android.widget.Toast
 import java.text.Collator
 import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
@@ -69,6 +71,14 @@ class MainActivity : Activity() {
     private lateinit var blockActionValue: TextView
     private lateinit var blockedNotifyHint: TextView
     private lateinit var listInput: EditText
+    private lateinit var listDuration: Button
+    private lateinit var addAllow: Button
+    private lateinit var addBlock: Button
+    /** Избраният ред от [DURATIONS] за новия запис в списъците; [DURATION_DATE] = до [durationDate]. */
+    private var durationChoice = 0
+    private var durationDate: LocalDate? = null
+    /** Опреснява "Остават 5 минути" и маха изтеклите записи, докато екранът е отворен. */
+    private val listsTick = Runnable { refreshLists() }
     private lateinit var allowedTitle: TextView
     private lateinit var allowedBox: LinearLayout
     private lateinit var blockedTitle: TextView
@@ -148,6 +158,9 @@ class MainActivity : Activity() {
         blockActionValue = findViewById(R.id.blockActionValue)
         blockedNotifyHint = findViewById(R.id.blockedNotifyHint)
         listInput = findViewById(R.id.listInput)
+        listDuration = findViewById(R.id.listDuration)
+        addAllow = findViewById(R.id.addAllow)
+        addBlock = findViewById(R.id.addBlock)
         allowedTitle = findViewById(R.id.allowedTitle)
         allowedBox = findViewById(R.id.allowedBox)
         blockedTitle = findViewById(R.id.blockedTitle)
@@ -176,6 +189,11 @@ class MainActivity : Activity() {
         statsNumbers = findViewById(R.id.statsNumbers)
         statsSince = findViewById(R.id.statsSince)
         statsDays = savedInstanceState?.getInt(STATE_STATS_DAYS, 7) ?: 7
+        durationChoice = (savedInstanceState?.getInt(STATE_DURATION) ?: 0).coerceIn(0, DURATION_DATE)
+        durationDate = savedInstanceState?.getLong(STATE_DURATION_DATE, Long.MIN_VALUE)
+            ?.takeIf { it != Long.MIN_VALUE }?.let { LocalDate.ofEpochDay(it) }
+        if (durationChoice == DURATION_DATE && durationDate == null) durationChoice = 0
+        showDuration()
         // Диалогът за разрешението може да надживее екрана (завъртане, смяна на темата).
         contactsAskedAt = savedInstanceState?.getLong(STATE_CONTACTS_ASKED_AT) ?: 0L
         contactsAskedBy = savedInstanceState?.getInt(STATE_CONTACTS_ASKED_BY)?.let { id ->
@@ -218,8 +236,9 @@ class MainActivity : Activity() {
         // Без ролята бутонът я иска, а с нея (тогава се вижда само при пауза) включва защитата отново.
         enableButton.setOnClickListener { if (hasRole()) Protection.resume(this) else requestRole() }
         pauseButton.setOnClickListener { choosePause() }
-        findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
-        findViewById<View>(R.id.addBlock).setOnClickListener { addToList(white = false) }
+        addAllow.setOnClickListener { addToList(white = true) }
+        addBlock.setOnClickListener { addToList(white = false) }
+        listDuration.setOnClickListener { chooseDuration() }
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
@@ -280,6 +299,8 @@ class MainActivity : Activity() {
         outState.putInt(STATE_STATS_DAYS, statsDays)
         outState.putLong(STATE_CONTACTS_ASKED_AT, contactsAskedAt)
         contactsAskedBy?.let { outState.putInt(STATE_CONTACTS_ASKED_BY, it.id) }
+        outState.putInt(STATE_DURATION, durationChoice)
+        durationDate?.let { outState.putLong(STATE_DURATION_DATE, it.toEpochDay()) }
     }
 
     override fun onPause() {
@@ -293,6 +314,7 @@ class MainActivity : Activity() {
         pauseListener?.let { store.removeListener(it) }
         pauseListener = null
         statusCard.removeCallbacks(pauseEnded)
+        allowedBox.removeCallbacks(listsTick)
         unregisterReceiver(dateReceiver)
     }
 
@@ -756,42 +778,138 @@ class MainActivity : Activity() {
             toast(getString(R.string.list_invalid))
             return
         }
-        store.addToList(white, pattern)
-        listInput.text.clear()
+        if (addWithDuration(white, pattern)) listInput.text.clear()
+    }
+
+    /**
+     * Добавя записа за избраното време ([durationChoice]), после изборът става пак "Завинаги": временен
+     * запис се прави нарочно, а не защото изборът е останал от предишния. false, ако избраната дата е минала.
+     */
+    private fun addWithDuration(white: Boolean, pattern: String): Boolean {
+        val now = System.currentTimeMillis()
+        val until = newEntryUntil(now)
+        if (until != 0L && until <= now) {
+            toast(getString(R.string.list_date_passed))
+            return false
+        }
+        store.addToList(white, pattern, until)
+        durationChoice = 0
+        durationDate = null
+        showDuration()
         refreshLists()
-        toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
+        toast(addedText(white, pattern, until))
+        return true
+    }
+
+    /** Краят на нов запис според избора: 0 = завинаги, а "До дата…" важи до края на този ден. */
+    private fun newEntryUntil(now: Long): Long {
+        if (durationChoice == DURATION_DATE) {
+            val date = durationDate ?: return 0
+            return date.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
+        }
+        val ms = DURATIONS.getOrNull(durationChoice)?.second ?: 0L
+        return if (ms == 0L) 0 else now + ms
+    }
+
+    private fun addedText(white: Boolean, pattern: String, until: Long): String = when {
+        until == 0L -> getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern)
+        else -> getString(if (white) R.string.list_added_allow_until else R.string.list_added_block_until, pattern, dateTime(until))
+    }
+
+    private fun dateTime(time: Long): String {
+        val locale = appLocale()
+        return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale).format(Date(time))
+    }
+
+    /** Бутонът "Да остане в списъка: …" и текстът на бутоните за добавяне ("Винаги…" само за завинаги). */
+    private fun showDuration() {
+        val label = if (durationChoice == DURATION_DATE) {
+            val locale = appLocale()
+            val date = durationDate?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMyyyy"), locale))
+            getString(R.string.duration_until_date, date)
+        } else {
+            getString(DURATIONS[durationChoice].first)
+        }
+        listDuration.text = getString(R.string.list_duration, label)
+        val forever = durationChoice == 0
+        addAllow.setText(if (forever) R.string.add_allow else R.string.add_allow_temp)
+        addBlock.setText(if (forever) R.string.add_block else R.string.add_block_temp)
+    }
+
+    private fun chooseDuration() {
+        val labels = (DURATIONS.map { getString(it.first) } + getString(R.string.duration_date)).toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.duration_title)
+            .setSingleChoiceItems(labels, durationChoice) { dialog, which ->
+                dialog.dismiss()
+                if (which == DURATION_DATE) {
+                    pickDurationDate()
+                } else {
+                    durationChoice = which
+                    durationDate = null
+                    showDuration()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Датата, до чийто край да важи записът. Отказът оставя досегашния избор. */
+    private fun pickDurationDate() {
+        val today = LocalDate.now()
+        val initial = durationDate ?: today.plusDays(1)
+        DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                durationDate = LocalDate.of(year, month + 1, day)
+                durationChoice = DURATION_DATE
+                showDuration()
+            },
+            initial.year,
+            initial.monthValue - 1,
+            initial.dayOfMonth,
+        ).apply {
+            datePicker.minDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            show()
+        }
     }
 
     /** Цяла държава като префикс (+44*): избор от списъка, после в кой списък да отиде. */
     private fun addCountry() {
         pickCountry(R.string.add_country_title) { country ->
             val pattern = "+${country.code}*"
-            fun add(white: Boolean) {
-                store.addToList(white, pattern)
-                refreshLists()
-                toast(getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern))
-            }
+            val forever = durationChoice == 0
             AlertDialog.Builder(this)
                 .setTitle(countryLabel(country))
                 .setMessage(getString(R.string.add_country_text, pattern))
-                .setPositiveButton(R.string.add_block) { _, _ -> add(white = false) }
-                .setNeutralButton(R.string.add_allow) { _, _ -> add(white = true) }
+                .setPositiveButton(if (forever) R.string.add_block else R.string.add_block_temp) { _, _ ->
+                    addWithDuration(white = false, pattern)
+                }
+                .setNeutralButton(if (forever) R.string.add_allow else R.string.add_allow_temp) { _, _ ->
+                    addWithDuration(white = true, pattern)
+                }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
     }
 
     private fun refreshLists() {
-        val lists = store.lists()
+        val now = System.currentTimeMillis()
+        val lists = store.lists(now)
         allowedTitle.text = getString(R.string.list_allowed, lists.white.size)
         blockedTitle.text = getString(R.string.list_blocked, lists.black.size)
-        fillList(allowedBox, lists.white, white = true)
-        fillList(blockedBox, lists.black, white = false)
-        // Номер, добавен в списък, излиза от "Последни обаждания".
+        fillList(allowedBox, lists.white, lists, now, white = true)
+        fillList(blockedBox, lists.black, lists, now, white = false)
+        // Номер, добавен в списък, излиза от "Последни обаждания", а с изтичането на записа се връща.
         showRecent()
+        // Следващото опресняване: след минута заради оставащото време или точно в края на записа.
+        allowedBox.removeCallbacks(listsTick)
+        lists.nextExpiry()?.let { next ->
+            allowedBox.postDelayed(listsTick, (next - now + 1).coerceIn(1, LISTS_TICK_MS))
+        }
     }
 
-    private fun fillList(box: LinearLayout, entries: Set<String>, white: Boolean) {
+    private fun fillList(box: LinearLayout, entries: Set<String>, lists: NumberLists, now: Long, white: Boolean) {
         box.removeAllViews()
         if (entries.isEmpty()) {
             box.addView(TextView(this).apply {
@@ -812,12 +930,27 @@ class MainActivity : Activity() {
                     visibility = View.VISIBLE
                 }
             }
+            lists.expires[pattern]?.let { until ->
+                row.findViewById<TextView>(R.id.expires).apply {
+                    text = timeLeftText(TimeLeft.of(until, now))
+                    visibility = View.VISIBLE
+                }
+            }
             row.findViewById<View>(R.id.remove).apply {
                 contentDescription = getString(R.string.list_remove_title, pattern)
                 setOnClickListener { confirmRemove(white, pattern) }
             }
             box.addView(row)
         }
+    }
+
+    private fun timeLeftText(left: TimeLeft): String {
+        val res = when (left.unit) {
+            TimeLeft.Unit.MINUTES -> R.plurals.list_left_minutes
+            TimeLeft.Unit.HOURS -> R.plurals.list_left_hours
+            TimeLeft.Unit.DAYS -> R.plurals.list_left_days
+        }
+        return resources.getQuantityString(res, left.amount, left.amount)
     }
 
     private fun confirmRemove(white: Boolean, pattern: String) {
@@ -1161,5 +1294,25 @@ class MainActivity : Activity() {
         private const val STATE_STATS_DAYS = "stats_days"
         private const val STATE_CONTACTS_ASKED_AT = "contacts_asked_at"
         private const val STATE_CONTACTS_ASKED_BY = "contacts_asked_by"
+        private const val STATE_DURATION = "list_duration"
+        private const val STATE_DURATION_DATE = "list_duration_date"
+
+        private const val HOUR_MS = 60 * 60 * 1000L
+        private const val DAY_MS = 24 * HOUR_MS
+
+        /** Изборът "За колко време" за нов запис: текст и продължителност (0 = завинаги). */
+        private val DURATIONS = listOf(
+            R.string.duration_forever to 0L,
+            R.string.duration_hour to HOUR_MS,
+            R.string.duration_day to DAY_MS,
+            R.string.duration_week to 7 * DAY_MS,
+            R.string.duration_month to 30 * DAY_MS,
+        )
+
+        /** Редът "До дата…" след [DURATIONS]. */
+        private val DURATION_DATE = DURATIONS.size
+
+        /** Колко често се опреснява времето, което остава на временните записи. */
+        private const val LISTS_TICK_MS = 60_000L
     }
 }

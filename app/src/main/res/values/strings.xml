@@ -77,7 +77,7 @@
     <string name="notifications_denied">Notifications are off for CallGuard, so you won\'t see them. Tap to turn them on.</string>
 
     <string name="lists_title">Your lists</string>
-    <string name="lists_desc">Allowed numbers always ring and blocked numbers never do, from any country. End with * to match a prefix, like +44* or 0700*.</string>
+    <string name="lists_desc">Allowed numbers always ring and blocked numbers never do, from any country. End with * to match a prefix, like +44* or 0700*. A number can also stay in a list only for a while.</string>
     <string name="lists_hint">Number or prefix, e.g. 0888123456</string>
     <string name="add_allow">Always allow</string>
     <string name="add_block">Always block</string>
@@ -87,6 +87,32 @@
     <string name="list_invalid">Enter a number, e.g. 0888123456 or +44*</string>
     <string name="list_added_allow">%s will always ring</string>
     <string name="list_added_block">%s will always be blocked</string>
+    <string name="list_added_allow_until">%1$s will ring until %2$s</string>
+    <string name="list_added_block_until">%1$s will be blocked until %2$s</string>
+    <string name="add_allow_temp">Allow</string>
+    <string name="add_block_temp">Block</string>
+    <string name="list_duration">Keep in the list: %s</string>
+    <string name="duration_title">How long to keep the number</string>
+    <string name="duration_forever">Forever</string>
+    <string name="duration_hour">1 hour</string>
+    <string name="duration_day">1 day</string>
+    <string name="duration_week">1 week</string>
+    <string name="duration_month">30 days</string>
+    <string name="duration_date">Until a date…</string>
+    <string name="duration_until_date">Until %s</string>
+    <string name="list_date_passed">That date has passed. Pick another one.</string>
+    <plurals name="list_left_minutes">
+        <item quantity="one">%d minute left</item>
+        <item quantity="other">%d minutes left</item>
+    </plurals>
+    <plurals name="list_left_hours">
+        <item quantity="one">%d hour left</item>
+        <item quantity="other">%d hours left</item>
+    </plurals>
+    <plurals name="list_left_days">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
     <string name="add_country">Add a whole country</string>
     <string name="add_country_title">Pick a country</string>
     <string name="add_country_text">Add every number that starts with %s to one of your lists.</string>
