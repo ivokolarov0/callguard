@@ -76,7 +76,8 @@ object Notifier {
             .setWhen(System.currentTimeMillis())
             .setAutoCancel(true)
             .setContentIntent(openLog(ctx))
-        val pattern = if (hidden) null else NumberRules.listPattern(number, home)
+        // Заглушен от графика номер не би звъннал и от белия списък, затова бутонът само би объркал.
+        val pattern = if (hidden || reason == Reason.SCHEDULE_SILENCED.name) null else NumberRules.listPattern(number, home)
         if (pattern != null) {
             // Различните data правят PendingIntent-ите различни, затова бутоните не си пречат.
             val allow = Intent(ctx, NotifyReceiver::class.java)
@@ -173,7 +174,9 @@ object Notifier {
     private fun openLog(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         0,
+        // Свой идентификатор, за да не споделя PendingIntent с MainActivity.openHome (виж там).
         Intent(context, MainActivity::class.java)
+            .setIdentifier("log")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(MainActivity.EXTRA_SHOW_LOG, true),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -207,6 +210,7 @@ object Notifier {
             when (intent.action) {
                 ACTION_ALLOW -> {
                     val pattern = intent.getStringExtra(EXTRA_PATTERN) ?: return
+                    // "Пускай винаги": постоянен запис, дори ако номерът е бил блокиран временно.
                     Store(context).addToList(true, pattern)
                     manager(context).cancel(intent.getStringExtra(EXTRA_TAG), ID_CALL)
                     val ctx = Lang.wrap(context)

@@ -51,11 +51,15 @@ class CallGuardService : CallScreeningService() {
                 // всеки номер би изглеждал непознат. Достъпът се проверява веднъж, в самото търсене.
                 val found = if (checked) Contacts.lookup(this, number!!) else false
                 isContact = found == true
-                NumberRules.decide(number, isContact, s, lists, contactsReadable = found != null)
+                // Без търсене (напр. скрит номер) достъпът пак има значение за графика с контактите.
+                val readable = if (checked) found != null else Contacts.canRead(this)
+                NumberRules.decide(number, isContact, s, lists, contactsReadable = readable)
             } catch (e: Exception) {
                 Log.w(TAG, "screening failed, letting the call through", e)
                 Verdict(true, NumberRules.origin(number, home), Reason.ERROR)
             }
+            // Графикът "заглуши всички" заглушава, дори ако за блокираните е избрано "Отхвърли".
+            if (verdict.reason == Reason.SCHEDULE_SILENCED) action = BlockAction.SILENCE
             main.post { respond(details, verdict.allow, action) }
             // Обаждането вече е пуснато: търсенето в контактите само заради известието не го бави.
             settings?.let { s ->
@@ -77,7 +81,15 @@ class CallGuardService : CallScreeningService() {
                     Log.w(TAG, "could not write the recent-calls log", e)
                 }
             }
-            if (!verdict.allow) {
+            if (verdict.reason == Reason.SCHEDULE_SILENCED) {
+                // Заглушеното от графика (често от контакт или от белия списък) остава в лога, за да
+                // се види кой е звънял, но не е блокирано: не влиза в статистиката, броячите и известията.
+                try {
+                    Store(this).addBlocked(number?.trim().orEmpty(), verdict.reason.name, count = false)
+                } catch (e: Exception) {
+                    Log.w(TAG, "could not write the blocked-calls log", e)
+                }
+            } else if (!verdict.allow) {
                 try {
                     // Причината се пази като код, а скритият номер като "", за да се показват на избрания език.
                     // При черния списък и записът, заради който е блокиран: до обаждането се вижда неговата бележка.
@@ -86,7 +98,7 @@ class CallGuardService : CallScreeningService() {
                     } else {
                         ""
                     }
-                    Store(this).addBlocked(number?.trim().orEmpty(), verdict.reason.name, pattern)
+                    Store(this).addBlocked(number?.trim().orEmpty(), verdict.reason.name, pattern = pattern)
                 } catch (e: Exception) {
                     Log.w(TAG, "could not write the blocked-calls log", e)
                 }

@@ -6,7 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 
@@ -47,7 +46,7 @@ object CallerNotifier {
         val detail = ctx.getString(if (notice.allowedList) R.string.notice_allowed else R.string.notice_not_listed)
         val open = PendingIntent.getActivity(
             ctx, 0,
-            Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            MainActivity.openHome(ctx),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = Notification.Builder(ctx, CHANNEL)

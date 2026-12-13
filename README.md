@@ -8,24 +8,24 @@ No INTERNET permission, no ads, no analytics, no cloud.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/main.png" width="200" alt="Main screen: protection is on, 47 calls blocked, settings"></td>
+    <td><img src="docs/screenshots/home.png" width="200" alt="Home tab: protection is on, the blocked calls and the statistics"></td>
+    <td><img src="docs/screenshots/recent.png" width="200" alt="Recent calls tab: calls that rang, each with a Block button"></td>
+    <td><img src="docs/screenshots/settings.png" width="200" alt="Settings tab: your country and the settings"></td>
+  </tr>
+  <tr>
+    <td align="center">Home</td>
+    <td align="center">Recent calls</td>
+    <td align="center">Settings</td>
+  </tr>
+  <tr>
     <td><img src="docs/screenshots/lists.png" width="200" alt="Your lists: allowed and blocked numbers and prefixes"></td>
-    <td><img src="docs/screenshots/check-and-blocked.png" width="200" alt="Check a number, and the list of blocked calls"></td>
-  </tr>
-  <tr>
-    <td align="center">Status and settings</td>
-    <td align="center">Allowed and blocked lists</td>
-    <td align="center">Check a number, blocked calls</td>
-  </tr>
-  <tr>
     <td><img src="docs/screenshots/country.png" width="200" alt="Picking your country from the built-in list"></td>
-    <td><img src="docs/screenshots/dark-theme.png" width="200" alt="The main screen with the dark theme"></td>
-    <td></td>
+    <td><img src="docs/screenshots/dark-theme.png" width="200" alt="The Home tab with the dark theme"></td>
   </tr>
   <tr>
+    <td align="center">Allowed and blocked lists</td>
     <td align="center">Pick your country</td>
     <td align="center">Dark theme</td>
-    <td></td>
   </tr>
 </table>
 
@@ -50,6 +50,7 @@ The rules are checked top to bottom, and the first one that matches wins.
 | Hidden, private or unknown number | Depends on a setting (allowed by default; turn it off to block them) |
 | On your allowed list | Allow, from any country |
 | On your blocked list | Reject, from any country, your own country and contacts included |
+| Not on your allowed list (or not in your contacts), while a [schedule](#schedules) is on | Reject. Short numbers (112, 1xx) are not affected |
 | Not in your contacts, when "Allow only contacts" is on | Reject, from any country. Short numbers (112, 1xx) are not affected |
 | Your country's code (`+359…`, `00359…`) | Allow |
 | National format (`0888…`) and short numbers (112, 1xx) | Allow |
@@ -64,7 +65,7 @@ is on too (or "Block foreign numbers" is off). Short numbers are numbers of up t
 a country code; in countries where ordinary numbers are that short too (the Falklands, Andorra,
 Greenland and a few others), only numbers of up to 3 digits count. A caller can fake a short
 number, and such a call still rings. If CallGuard can't read your contacts, or the lookup fails,
-this rule is skipped so calls still ring, and the main screen shows a warning when access is
+this rule is skipped so calls still ring, and the Settings tab shows a warning when access is
 missing. Contacts in a work profile count as contacts.
 
 ### Countries
@@ -80,7 +81,7 @@ code, so they count as one country.
 
 ### Allowed and blocked lists
 
-You add entries yourself in the app, under "Your lists". An entry is either one number or a prefix ending in `*`:
+You add entries yourself in the app, under Settings › Your lists. An entry is either one number or a prefix ending in `*`:
 
 - `0888123456` matches that number in every format (`0888…`, `+359888…`, `00359888…`).
 - `+44*` matches every UK number, and `0700*` matches every `+359700…` number.
@@ -88,10 +89,16 @@ You add entries yourself in the app, under "Your lists". An entry is either one 
 "Add a whole country" lets you pick a country from the list and add its code as a prefix
 (`+43*` for Austria) to either list. Each entry shows the country it belongs to.
 
+An entry can also be temporary. Before adding it, set "Keep in the list" to 1 hour, 1 day, 1 week,
+30 days or a date of your choice (the entry then lasts until the end of that day). For example, allow a
+delivery driver's number for an hour, or block a number for 30 days. The list shows how much time an
+entry has left. When the time is up, the entry stops matching straight away and disappears from the list.
+Adding the same entry again replaces its end time, so you can make a temporary entry permanent.
+
 You can give an entry a short note, such as "dentist" or "energy company robocall", when you add it,
-or later by tapping it. The note is shown under the number, next to a blocked call that the entry
-blocked, and in the result of "Check a number". Once the lists get long, a search box above them
-finds entries by number or by note.
+or later by tapping it. The note is shown under the number, next to the blocked calls that the entry
+blocked (on Home), and in the result of "Check a number". Once the lists get long, a search box above
+them finds entries by number or by note.
 
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
@@ -116,22 +123,58 @@ Either way the call is added to CallGuard's blocked calls list and counted in th
 soon as it comes in. A silenced call stays there even if you answer it, because CallGuard can't
 see what happens to a call after it decides.
 
+### Schedules
+
+Under Settings › Schedules you can apply stricter rules at set times, for example "at night, only my allowed
+list and contacts can ring". A schedule has a start time, an end time, the days of the week, and
+what happens while it's on:
+
+- **Only your allowed list and contacts ring** (the default). Contacts still go through the rules
+  below, so a foreign contact rings only if "Allow foreign contacts" is on too. If CallGuard can't
+  read your contacts, this schedule doesn't block anyone, not even hidden numbers, and the
+  Settings tab shows a warning.
+- **Only your allowed list rings.**
+- **Every call is silenced.** Every call that would ring is silenced instead, numbers on your
+  allowed list too, even if "When a call is blocked" is set to Reject. Calls that are blocked anyway
+  are rejected or silenced as usual.
+
+A schedule only adds restrictions: outside it, and for calls it lets through, the normal rules
+apply. Your blocked list keeps working, and short numbers like 112 always ring. A pause overrides
+schedules.
+
+A schedule may cross midnight, such as 22:00–07:00. Its days are the days it starts on, so a Friday
+22:00–07:00 schedule lasts until Saturday 07:00. The same start and end time means the whole day.
+Times follow the phone's clock and time zone and are checked when a call comes in, so changing the
+time, the time zone or daylight saving time doesn't need anything to be rescheduled. On the day
+the clocks go forward, the skipped hour doesn't exist; when they go back, the repeated hour counts
+twice.
+
+While a schedule is on, the status card on the Home tab says so and until when. That's when stricter rules really
+stop: an all-day schedule runs until midnight (or later, if the next day is selected too), and
+schedules that follow each other count as one.
+
+Calls a schedule blocks show up in the blocked calls list as "Blocked by a schedule" and count like
+any other blocked call. Calls it silences show up there as "Silenced by a schedule", so you can see
+who called, but they often come from your contacts or your allowed list, so they don't count as
+blocked: they're left out of the statistics, the counters, the widget and the daily summary, and
+they don't get a notification.
+
 ### Pause, Quick Settings tile and widget
 
-Tap Pause on the main screen to let every call ring for 1 hour, or until you turn protection back
+Tap Pause on the Home tab to let every call ring for 1 hour, or until you turn protection back
 on. While it's paused, nothing is blocked, not even numbers on your blocked list or hidden numbers.
 CallGuard stays your caller ID & spam app, so your settings and lists are all still there when the
-pause ends. Calls that ring during a pause show up under "Recent calls", so you can still block a
+pause ends. Calls that ring during a pause show up in the Recent calls tab, so you can still block a
 number from there.
 
 You don't have to open the app for this:
 
 - **Quick Settings tile**: edit your Quick Settings and add the CallGuard tile. It shows whether
   protection is on, and a tap pauses it for 1 hour or turns it back on. On a locked phone you have to
-  unlock first. Long-press the tile to open the app.
+  unlock first. Long-press the tile to open the app on the Home tab.
 - **Home screen widget**: add the CallGuard widget from your launcher's widget list. It shows whether
   protection is on and how many calls were blocked today, with a button to pause it for 1 hour or
-  turn it back on.
+  turn it back on. Tap the rest of the widget to open the app on the Home tab.
 
 The tile, the widget and the app always show the same state. A 1-hour pause ends by itself.
 
@@ -167,7 +210,8 @@ because CallGuard can't see when a call ends. It's off by default.
 - Kotlin, Gradle Kotlin DSL, no third-party libraries (only JUnit for tests)
 - Permissions. The two that need your approval are optional, and the app asks for each only when
   you turn on a setting that needs it:
-  - `READ_CONTACTS` for "Allow only contacts", "Allow foreign contacts" and "Show the caller's country".
+  - `READ_CONTACTS` for "Allow only contacts", "Allow foreign contacts", "Show the caller's country"
+    and schedules that let contacts ring.
   - `POST_NOTIFICATIONS` (Android 13+) for "Show the caller's country" and "Notify me about
     blocked calls".
   - `RECEIVE_BOOT_COMPLETED` (granted at install) schedules the daily summary again after the
@@ -208,14 +252,22 @@ corner. It follows your phone's light or dark theme.
 
 1. Copy the APK to your phone and open it (allow "Install unknown apps"),
    or over USB: `adb install -r app-debug.apk`.
-2. Open CallGuard and check that "Your country" is right, and change it if it isn't.
-3. Tap "Turn on protection" and pick CallGuard as the "Caller ID & spam app".
+2. Open CallGuard, go to the Settings tab and check that "Your country" is right, and change it if
+   it isn't.
+3. On the Home tab, tap "Turn on protection" and pick CallGuard as the "Caller ID & spam app".
 4. Optional: turn on "Allow foreign contacts" and allow access to your contacts, so foreign numbers
    saved in your contacts still ring. Turn it off again to stop using your contacts.
 
+The app has three tabs at the bottom:
+
+- **Home**: whether protection is on, the Pause button, the blocked calls list and the statistics.
+- **Recent calls**: calls that rang, so you can block a number that got through.
+- **Settings**: your country and the other settings, your schedules, your allowed and blocked
+  lists, and "Check a number".
+
 Tap a number in the blocked calls list to add it to your allowed list.
 
-The Recent calls section lists the latest 50 calls that rang, so a number that got through can be
+The Recent calls tab lists the latest 50 calls that rang, so a number that got through can be
 blocked in one tap with its Block button. Tap the number itself to choose whether to always block
 it or always allow it. Only calls let through by your country setting or as a contact show up there: numbers on
 your lists, hidden numbers and short numbers like 112 don't. CallGuard keeps this list itself
@@ -223,7 +275,7 @@ rather than reading your phone's call log, so it needs no extra permission, but 
 that came in while CallGuard was your caller ID & spam app. Like the blocked calls list, it stays on
 your phone, and its Clear button deletes it.
 
-The Statistics section shows how many calls were blocked each day over the last 7 or 30 days, and
+The Statistics section on the Home tab shows how many calls were blocked each day over the last 7 or 30 days, and
 the totals by reason, country and number. It's kept apart from the blocked calls list, which holds
 only the latest 200 calls, so clearing the list doesn't reset it. Reset it with its own button.
 
