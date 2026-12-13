@@ -173,6 +173,22 @@ class Store(context: Context) {
         prefs.edit().putStringSet(key, list).apply()
     }
 
+    data class ImportResult(val added: Int, val removed: Int, val total: Int)
+
+    /**
+     * Внася записите от файл: добавя ги към сегашните или ги заменя с тях. Четенето и записът са под
+     * един и същ [LOCK], за да не се загуби номер, добавен междувременно (напр. от известие).
+     * null, ако след внасянето записите биха станали повече от [ListsFile.MAX_ENTRIES]: тогава нищо не се пипа.
+     */
+    fun importLists(imported: NumberLists, replace: Boolean): ImportResult? = synchronized(LOCK) {
+        val current = lists()
+        val result = if (replace) imported else ListsFile.merge(current, imported)
+        val total = result.white.size + result.black.size
+        if (total > ListsFile.MAX_ENTRIES) return null
+        prefs.edit().putStringSet(K_WHITE, HashSet(result.white)).putStringSet(K_BLACK, HashSet(result.black)).apply()
+        ImportResult(ListsFile.added(current, imported), ListsFile.removed(current, result), total)
+    }
+
     fun addBlocked(number: String, reason: String) = synchronized(LOCK) {
         val before = read()
         val total = totalOr(before.size) + 1

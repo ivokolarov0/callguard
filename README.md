@@ -95,6 +95,30 @@ Blocked calls don't ring and are added to a list in the app (the last 200). By d
 doesn't show a notification for them either. Rejected calls leave no trace on screen; a silenced
 call is shown while it lasts, and your phone then shows its own missed-call notification.
 
+### Export and import
+
+Android's own backup doesn't keep CallGuard's lists, so uninstalling the app or moving to a new phone
+loses them. To keep them, tap "Export lists" at the bottom of "Your lists" and pick where the file goes
+(Downloads, Google Drive, a USB stick). On the other phone, tap "Import lists" and pick that file.
+CallGuard tells you how many numbers it found and asks whether to add them to your lists or replace
+your lists with them. If a number is already on the other list, the file wins. Replacing removes
+every number that isn't in the file, so CallGuard asks once more first. Your lists can hold up to
+1,000 numbers. This uses the system file picker, so it needs no permission and nothing is sent
+anywhere. Settings aren't included.
+
+The file is plain text, one entry per line, so you can also write or edit one by hand:
+
+```
+callguard-lists 1
+allow +359888123456
+block +44*
+```
+
+Numbers in national format (`allow 0888 123 456`) get the code of the country chosen on the phone
+that imports them; exported files always use the international format. Empty lines are ignored,
+and so is everything after a `#`, so you can add comments. Any other line that isn't `allow` or `block` followed by a number or prefix is
+skipped, and CallGuard says how many lines it skipped.
+
 ### Reject or silence
 
 "Reject" in the table above means the call is blocked. Under Settings › When a call is blocked you

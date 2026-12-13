@@ -18,6 +18,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.Settings as AndroidSettings
 import android.text.Editable
 import android.text.TextWatcher
@@ -36,6 +37,7 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayOutputStream
 import java.text.Collator
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -221,6 +223,8 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.addAllow).setOnClickListener { addToList(white = true) }
         findViewById<View>(R.id.addBlock).setOnClickListener { addToList(white = false) }
         findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
+        findViewById<View>(R.id.exportLists).setOnClickListener { exportLists() }
+        findViewById<View>(R.id.importLists).setOnClickListener { importLists() }
         findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         findViewById<View>(R.id.clearLog).setOnClickListener { confirmClear() }
         clearRecent.setOnClickListener { confirmClearRecent() }
@@ -304,6 +308,9 @@ class MainActivity : Activity() {
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data.takeIf { resultCode == RESULT_OK }
+        if (requestCode == REQ_EXPORT && uri != null) writeLists(uri)
+        if (requestCode == REQ_IMPORT && uri != null) readLists(uri)
         if (requestCode == REQ_ROLE) {
             // Потребителят е натиснал "Включи защитата": стара пауза отпреди загубата на ролята не
             // бива да я държи изключена. resume() опреснява и плочката, и уиджета.
@@ -832,6 +839,156 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // --- Изнасяне и внасяне на списъците ---------------------------------------------------
+
+    /**
+     * Файлът се избира от системния диалог (Storage Access Framework): не трябват разрешения, а
+     * потребителят решава къде да е (Изтегляния, Google Drive, USB). Форматът е в [ListsFile].
+     */
+    private fun exportLists() {
+        val lists = store.lists()
+        if (lists.white.isEmpty() && lists.black.isEmpty()) {
+            toast(getString(R.string.lists_export_empty))
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TITLE, "callguard-lists-${LocalDate.now()}.txt")
+        startForResult(intent, REQ_EXPORT, R.string.lists_export_failed)
+    }
+
+    private fun importLists() {
+        // Не само text/plain: Drive и някои файлови мениджъри дават на .txt файла друг тип.
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/*", "application/octet-stream"))
+        startForResult(intent, REQ_IMPORT, R.string.lists_import_failed)
+    }
+
+    private fun startForResult(intent: Intent, requestCode: Int, failed: Int) {
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, requestCode)
+        } catch (e: ActivityNotFoundException) {
+            toast(getString(failed))
+        }
+    }
+
+    private fun writeLists(uri: Uri) {
+        io.execute {
+            val lists = store.lists()
+            // ACTION_CREATE_DOCUMENT току-що е създал нов празен файл, затова стига "w": "wt" не се
+            // поддържа от всеки доставчик (някои облачни и файлови мениджъри).
+            val ok = try {
+                contentResolver.openOutputStream(uri, "w")?.use { it.write(ListsFile.serialize(lists).toByteArray()) } != null
+            } catch (e: Exception) {
+                false
+            }
+            // Да не остане празен файл, който изглежда като изнесени списъци.
+            if (!ok) {
+                try {
+                    DocumentsContract.deleteDocument(contentResolver, uri)
+                } catch (e: Exception) {
+                    // Доставчикът не позволява триене: файлът остава, но съобщението казва, че не е запазен.
+                }
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val n = lists.white.size + lists.black.size
+                toast(if (ok) resources.getQuantityString(R.plurals.lists_exported, n, n) else getString(R.string.lists_export_failed))
+            }
+        }
+    }
+
+    private fun readLists(uri: Uri) {
+        val home = home()
+        io.execute {
+            var error = R.string.lists_import_failed
+            val parsed = try {
+                readText(uri)?.let { ListsFile.parse(it, home) }
+            } catch (e: FileTooBig) {
+                error = R.string.lists_import_too_big
+                null
+            } catch (e: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                when {
+                    parsed == null -> toast(getString(error))
+                    parsed.size == 0 -> toast(getString(R.string.lists_import_empty))
+                    parsed.size > ListsFile.MAX_ENTRIES -> toastTooMany()
+                    else -> confirmImport(parsed)
+                }
+            }
+        }
+    }
+
+    private class FileTooBig : Exception()
+
+    /** Текстът на файла; [FileTooBig] над [MAX_IMPORT_BYTES], за да не се чете цял чужд файл в паметта. */
+    private fun readText(uri: Uri): String? = contentResolver.openInputStream(uri)?.use { input ->
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > MAX_IMPORT_BYTES) throw FileTooBig()
+        }
+        out.toString(Charsets.UTF_8.name())
+    }
+
+    /** Добави към сегашните или замени: при замяна записите, които ги няма във файла, се махат. */
+    private fun confirmImport(parsed: ListsFile.Parsed) {
+        val message = buildString {
+            append(resources.getQuantityString(R.plurals.lists_import_found, parsed.size, parsed.size))
+            if (parsed.skipped > 0) {
+                append(' ').append(resources.getQuantityString(R.plurals.lists_import_skipped, parsed.skipped, parsed.skipped))
+            }
+            append("\n\n").append(getString(R.string.lists_import_question))
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.lists_import_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.lists_import_merge) { _, _ -> applyImport(parsed, replace = false) }
+            .setNeutralButton(R.string.lists_import_replace) { _, _ -> confirmReplace(parsed) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** Замяната трие всичко, което го няма във файла, без връщане назад: питаме втори път, ако ще се трие нещо. */
+    private fun confirmReplace(parsed: ListsFile.Parsed) {
+        val removed = ListsFile.removed(store.lists(), parsed.lists)
+        if (removed == 0) {
+            applyImport(parsed, replace = true)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.lists_replace_title)
+            .setMessage(resources.getQuantityString(R.plurals.lists_replace_text, removed, removed))
+            .setPositiveButton(R.string.lists_import_replace) { _, _ -> applyImport(parsed, replace = true) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun applyImport(parsed: ListsFile.Parsed, replace: Boolean) {
+        val result = store.importLists(parsed.lists, replace)
+        if (result == null) {
+            toastTooMany()
+            return
+        }
+        refreshLists()
+        toast(
+            if (replace) resources.getQuantityString(R.plurals.lists_replaced, result.total, result.total, result.removed)
+            else getString(R.string.lists_imported, result.added, parsed.skipped),
+        )
+    }
+
+    private fun toastTooMany() = toast(getString(R.string.lists_import_too_many, ListsFile.MAX_ENTRIES))
+
     // --- Провери номер ---------------------------------------------------------------------
 
     private fun checkNumber() {
@@ -1154,6 +1311,10 @@ class MainActivity : Activity() {
         private const val REQ_NOTIFY = 3
         /** Известия за блокираните обаждания. */
         private const val REQ_BLOCKED_NOTIFY = 4
+        private const val REQ_EXPORT = 5
+        private const val REQ_IMPORT = 6
+        /** [ListsFile.MAX_ENTRIES] записа са около 25 KB; остава място за коментари. */
+        private const val MAX_IMPORT_BYTES = 256 * 1024
         private const val LOG_ROWS = 50
         private const val ROLE_DIALOG_SKIPPED_MS = 500L
         private const val PERMISSION_DIALOG_SKIPPED_MS = 500L
