@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Долната лента. В хоризонтално положение е по-ниска (values-land). -->
+    <dimen name="tab_item_min_height">72dp</dimen>
+    <dimen name="tab_item_padding_top">10dp</dimen>
+    <dimen name="tab_item_padding_bottom">12dp</dimen>
+</resources>

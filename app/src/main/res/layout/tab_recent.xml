@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Раздел "Последни обаждания": пуснатите, за да се блокира номер с едно натискане. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageRecent"
+    style="@style/TabPage"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/TabContent">
+
+        <LinearLayout
+            style="@style/Card"
+            android:layout_marginTop="8dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SectionTitle"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/recent_title" />
+
+                <Button
+                    android:id="@+id/clearRecent"
+                    style="@style/Btn.Text"
+                    android:layout_width="wrap_content"
+                    android:text="@string/log_clear"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/recentEmpty"
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/recent_empty" />
+
+            <TextView
+                android:id="@+id/recentHint"
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/recent_hint"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/recentBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

@@ -44,7 +44,7 @@ data class NumberLists(
     val black: Set<String> = emptySet(),
 )
 
-/** Защо е взето решението. Текстът за потребителя е в ресурсите (MainActivity.reasonText), за да се превежда. */
+/** Защо е взето решението. Текстът за потребителя е в ресурсите (Texts.reason), за да се превежда. */
 enum class Reason {
     FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, NOT_CONTACT, ERROR, PAUSED,
 

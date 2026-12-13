@@ -174,7 +174,9 @@ object Notifier {
     private fun openLog(context: Context): PendingIntent = PendingIntent.getActivity(
         context,
         0,
+        // Свой идентификатор, за да не споделя PendingIntent с MainActivity.openHome (виж там).
         Intent(context, MainActivity::class.java)
+            .setIdentifier("log")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(MainActivity.EXTRA_SHOW_LOG, true),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
