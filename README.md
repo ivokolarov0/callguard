@@ -95,6 +95,11 @@ delivery driver's number for an hour, or block a number for 30 days. The list sh
 entry has left. When the time is up, the entry stops matching straight away and disappears from the list.
 Adding the same entry again replaces its end time, so you can make a temporary entry permanent.
 
+You can give an entry a short note, such as "dentist" or "energy company robocall", when you add it,
+or later by tapping it. The note is shown under the number, next to the blocked calls that the entry
+blocked (on Home), and in the result of "Check a number". Once the lists get long, a search box above
+them finds entries by number or by note.
+
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
 longer prefix beats a shorter one. On a tie, the allowed list wins.
 

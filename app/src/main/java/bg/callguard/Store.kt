@@ -19,7 +19,11 @@ import java.util.Locale
  */
 class Store(context: Context) {
 
-    data class Entry(val time: Long, val number: String, val reason: String)
+    /**
+     * [pattern]: записът от черния списък, заради който е блокирано обаждането, за да се покаже
+     * бележката точно на него. Празен при другите причини и в записите отпреди бележките.
+     */
+    data class Entry(val time: Long, val number: String, val reason: String, val pattern: String = "")
 
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("callguard", Context.MODE_PRIVATE)
@@ -176,10 +180,11 @@ class Store(context: Context) {
 
     /**
      * Добавя записа в единия списък и го маха от другия, ако е бил там. [until] = 0: постоянен запис,
-     * иначе мигът, в който изтича.
+     * иначе мигът, в който изтича. С [note] = null бележката остава досегашната, ако записът вече е
+     * бил в някой списък.
      */
-    fun addToList(white: Boolean, pattern: String, until: Long = 0) = synchronized(LOCK) {
-        writeLists(lists().with(white, pattern, until))
+    fun addToList(white: Boolean, pattern: String, until: Long = 0, note: String? = null) = synchronized(LOCK) {
+        writeLists(lists().with(white, pattern, until, note))
     }
 
     fun removeFromList(white: Boolean, pattern: String) = synchronized(LOCK) {
@@ -187,39 +192,58 @@ class Store(context: Context) {
     }
 
     /**
+     * Бележката на записа, в който от двата списъка да е сега (може да е преместен, докато диалогът е
+     * бил отворен). Празна бележка я маха. false, ако записът вече не е в списъците.
+     */
+    fun setNote(pattern: String, note: String): Boolean = synchronized(LOCK) {
+        val lists = lists()
+        if (!lists.isListed(pattern)) return false
+        writeLists(lists.withNote(pattern, note))
+        true
+    }
+
+    /**
      * Белият и черният списък са два StringSet-а, както преди временните записи, а краят на временните
-     * е в трети ([K_EXPIRES]). Затова списъците от по-старите версии се четат без преобразуване.
+     * и бележките са в отделни ([K_EXPIRES], [K_NOTES]). Затова списъците от по-старите версии се
+     * четат без преобразуване, а по-стара версия чете списъците от тази (без края и бележките).
      */
     private fun readLists() = NumberLists(
         white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
         black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
         expires = NumberLists.parseExpires(prefs.getStringSet(K_EXPIRES, null)),
+        notes = NumberLists.parseNotes(prefs.getStringSet(K_NOTES, null)),
     )
 
-    /** И трите наведнъж, за да не се види бял списък без края на временните му записи. */
+    /** Всички наведнъж, за да не се види бял списък без края на временните му записи или без бележките. */
     private fun writeLists(lists: NumberLists) {
         // Наборите от getStringSet не бива да се променят, затова се записват копия.
         prefs.edit()
             .putStringSet(K_WHITE, HashSet(lists.white))
             .putStringSet(K_BLACK, HashSet(lists.black))
             .putStringSet(K_EXPIRES, lists.serializeExpires())
+            .putStringSet(K_NOTES, lists.serializeNotes())
             .apply()
     }
 
     /**
      * Записва обаждането в лога. С [count] = false (заглушено от график, [Reason.SCHEDULE_SILENCED])
      * то не влиза в статистиката и общия брояч, а от тях и в уиджета и дневното обобщение.
+     * [pattern]: записът от черния списък, заради който е блокирано ([Entry.pattern]).
      */
-    fun addBlocked(number: String, reason: String, count: Boolean = true) = synchronized(LOCK) {
+    fun addBlocked(number: String, reason: String, count: Boolean = true, pattern: String = "") = synchronized(LOCK) {
         val before = read()
         val total = totalOr(counted(before)) + if (count) 1 else 0
         // Статистиката се зарежда преди записа в лога: ако файлът ѝ още липсва, тя се попълва от
         // лога, без новото обаждане, което се добавя веднага след това. Грешка в нея не бива да
         // спре лога, общия брояч и опресняването на екрана.
         val stats = statsStep { readStats(before) }
-        val entry = Entry(System.currentTimeMillis(), number, reason)
+        val entry = Entry(System.currentTimeMillis(), number, reason, pattern)
         val entries = (before + entry).takeLast(MAX)
-        writeAtomic(logFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
+        // Четвъртата колона (записът от списъка) старите версии не четат, затова не им пречи.
+        writeAtomic(logFile, entries.joinToString("") { e ->
+            val extra = if (e.pattern.isEmpty()) "" else "\t${clean(e.pattern)}"
+            "${e.time}\t${clean(e.number)}\t${clean(e.reason)}$extra\n"
+        })
         if (stats != null && count) statsStep { writeStats(stats.withEntry(entry, home())) }
         prefs.edit().putLong(K_TOTAL, total).apply()
         touchLog()
@@ -298,7 +322,7 @@ class Store(context: Context) {
 
     /** Списъците може да се сменят и извън екрана: от бутона "Пускай този номер" в известие. */
     fun onListsChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
-        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK || key == K_EXPIRES) listener() }
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK || key == K_EXPIRES || key == K_NOTES) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
@@ -352,7 +376,7 @@ class Store(context: Context) {
         return file.readLines().mapNotNull { line ->
             val p = line.split('\t')
             val time = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-            if (p.size < 3) null else Entry(time, p[1], p[2])
+            if (p.size < 3) null else Entry(time, p[1], p[2], p.getOrNull(3).orEmpty())
         }
     }
 
@@ -379,6 +403,7 @@ class Store(context: Context) {
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
         private const val K_EXPIRES = "list_expires"
+        private const val K_NOTES = "list_notes"
         private const val K_NOTIFY = "notify_mode"
         private const val K_BLOCK_ACTION = "block_action"
         private const val K_PAUSED_UNTIL = "paused_until"

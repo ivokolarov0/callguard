@@ -197,6 +197,8 @@ class MainActivity : Activity() {
     fun listsChanged() {
         settingsTab.refreshLists()
         recentTab.showRecent()
+        // Бележката до блокираното обаждане идва от записа в списъка.
+        homeTab.listsChanged()
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -239,10 +241,12 @@ class MainActivity : Activity() {
     /**
      * Екранът се опреснява от слушателя на списъците (onResume), а не оттук, за да не се рисува два пъти.
      * [until] = 0: постоянен запис. Бутоните извън "Твоите списъци" казват "Винаги…", затова там
-     * записът е постоянен, дори ако преди е бил временен.
+     * записът е постоянен, дори ако преди е бил временен. [note] = null оставя досегашната бележка.
+     * Търсенето в списъците се изчиства, иначе новият запис може да не се види.
      */
-    fun addToList(white: Boolean, pattern: String, until: Long = 0) {
-        store.addToList(white, pattern, until)
+    fun addToList(white: Boolean, pattern: String, until: Long = 0, note: String? = null) {
+        store.addToList(white, pattern, until, note)
+        settingsTab.clearSearch()
         toast(Texts.addedToList(this, white, pattern, until))
     }
 

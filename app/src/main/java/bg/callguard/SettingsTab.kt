@@ -12,11 +12,18 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings as AndroidSettings
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextWatcher
 import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.Switch
@@ -51,6 +58,10 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     /** Активните режими при последната проверка; при смяна "Провери номер" вече не важи. */
     private var shownModes: Set<ScheduleMode>? = null
     private val listInput: EditText = a.findViewById(R.id.listInput)
+    private val listNote: EditText = a.findViewById(R.id.listNote)
+    private val listSearch: EditText = a.findViewById(R.id.listSearch)
+    /** true, докато търсенето се сменя от кода ([setSearch]): тогава слушателят му не опреснява списъците. */
+    private var searchQuiet = false
     private val listDuration: Button = a.findViewById(R.id.listDuration)
     private val addAllow: Button = a.findViewById(R.id.addAllow)
     private val addBlock: Button = a.findViewById(R.id.addBlock)
@@ -114,6 +125,13 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         if (durationChoice == DURATION_DATE && durationDate == null) durationChoice = 0
         showDuration()
         a.findViewById<View>(R.id.addCountry).setOnClickListener { addCountry() }
+        listSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (!searchQuiet) refreshLists()
+            }
+        })
         a.findViewById<View>(R.id.checkButton).setOnClickListener { checkNumber() }
         a.findViewById<TextView>(R.id.footer).text = a.getString(R.string.footer, a.versionName())
     }
@@ -578,6 +596,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         }
         if (!addWithDuration(white, pattern)) return
         listInput.text.clear()
+        listNote.text.clear()
         // Изборът е за въведения номер: следващият временен запис се прави нарочно, а не защото
         // изборът е останал от предишния.
         durationChoice = 0
@@ -585,7 +604,10 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         showDuration()
     }
 
-    /** Добавя записа за избраното време ([durationChoice]). false, ако избраната дата вече е минала. */
+    /**
+     * Добавя записа за избраното време ([durationChoice]) с бележката от полето. Празното поле не трие
+     * бележката на номер, който вече е в списък. false, ако избраната дата вече е минала.
+     */
     private fun addWithDuration(white: Boolean, pattern: String): Boolean {
         val now = System.currentTimeMillis()
         val until = newEntryUntil(now)
@@ -593,7 +615,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             a.toast(a.getString(R.string.list_date_passed))
             return false
         }
-        a.addToList(white, pattern, until)
+        a.addToList(white, pattern, until, listNote.text.toString().takeIf { it.isNotBlank() })
         return true
     }
 
@@ -674,11 +696,12 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             AlertDialog.Builder(a)
                 .setTitle(a.countryLabel(country))
                 .setMessage(message)
+                // Бележката от полето отива и на държавата, иначе би останала за следващия запис.
                 .setPositiveButton(if (forever) R.string.add_block else R.string.add_block_temp) { _, _ ->
-                    addWithDuration(white = false, pattern)
+                    if (addWithDuration(white = false, pattern)) listNote.text.clear()
                 }
                 .setNeutralButton(if (forever) R.string.add_allow else R.string.add_allow_temp) { _, _ ->
-                    addWithDuration(white = true, pattern)
+                    if (addWithDuration(white = true, pattern)) listNote.text.clear()
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
@@ -694,9 +717,33 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         val lists = store.lists(now)
         allowedTitle.text = a.getString(R.string.list_allowed, lists.white.size)
         blockedTitle.text = a.getString(R.string.list_blocked, lists.black.size)
-        fillList(allowedBox, lists.white, lists, now, white = true)
-        fillList(blockedBox, lists.black, lists, now, white = false)
+        // Търсенето се появява, щом списъците станат дълги. Ако се скрие (след триене), не бива да филтрира.
+        val searchable = lists.white.size + lists.black.size >= SEARCH_FROM
+        if (!searchable && listSearch.text.isNotEmpty()) setSearch("")
+        listSearch.visibility = if (searchable) View.VISIBLE else View.GONE
+        val query = listSearch.text.toString().trim()
+        val home = a.home()
+        val locale = a.appLocale()
+        fun shown(list: Set<String>) = list.filterTo(HashSet()) { ListNotes.matches(it, lists.notes[it], query, home, locale) }
+        val filtered = query.isNotEmpty()
+        fillList(allowedBox, shown(lists.white), lists, now, white = true, filtered)
+        fillList(blockedBox, shown(lists.black), lists, now, white = false, filtered)
         a.scheduleListsRefresh(lists.nextTimeLeftChange(now)?.let { (it - now).coerceAtLeast(1) })
+    }
+
+    /** После добавяне: иначе новият запис може да не мине през търсенето и да не се види. */
+    fun clearSearch() {
+        if (listSearch.text.isNotEmpty()) setSearch("")
+    }
+
+    /** Сменя търсенето, без слушателят му да опресни списъците сам: това го прави този, който го вика. */
+    private fun setSearch(text: String) {
+        searchQuiet = true
+        try {
+            listSearch.setText(text)
+        } finally {
+            searchQuiet = false
+        }
     }
 
     private fun timeLeftText(left: TimeLeft): String {
@@ -708,12 +755,19 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         return a.resources.getQuantityString(res, left.amount, left.amount)
     }
 
-    private fun fillList(box: LinearLayout, entries: Set<String>, lists: NumberLists, now: Long, white: Boolean) {
+    private fun fillList(
+        box: LinearLayout,
+        entries: Set<String>,
+        lists: NumberLists,
+        now: Long,
+        white: Boolean,
+        filtered: Boolean,
+    ) {
         box.removeAllViews()
         if (entries.isEmpty()) {
             box.addView(TextView(a).apply {
                 setTextAppearance(R.style.Text_Caption)
-                setText(R.string.list_empty)
+                setText(if (filtered) R.string.list_no_matches else R.string.list_empty)
                 setPadding(0, a.px(6), 0, a.px(6))
             })
             return
@@ -723,10 +777,24 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             val row = a.layoutInflater.inflate(R.layout.item_list_entry, box, false)
             row.findViewById<View>(R.id.dot).setBackgroundResource(if (white) R.drawable.dot_allow else R.drawable.dot_block)
             row.findViewById<TextView>(R.id.number).text = pattern
-            Countries.forNumber(pattern.removeSuffix("*"), preferred = home)?.let { country ->
-                row.findViewById<TextView>(R.id.country).apply {
-                    text = "${Countries.flag(country.iso)} ${a.countryName(country)}"
+            // "Зъболекар · 🇧🇬 България": бележката първа, защото по нея се разпознава номерът.
+            val note = lists.noteOf(pattern)
+            val country = Countries.forNumber(pattern.removeSuffix("*"), preferred = home)
+                ?.let { "${Countries.flag(it.iso)} ${a.countryName(it)}" }
+            val detail = listOfNotNull(note, country).joinToString(" · ")
+            if (detail.isNotEmpty()) {
+                row.findViewById<TextView>(R.id.detail).apply {
+                    text = detail
                     visibility = View.VISIBLE
+                }
+            }
+            row.setOnClickListener { editNote(pattern, note.orEmpty()) }
+            // TalkBack казва "Промени бележката за …" вместо общото "докоснете два пъти, за да активирате".
+            val editLabel = a.getString(R.string.list_note_edit_desc, pattern)
+            row.accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.addAction(AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, editLabel))
                 }
             }
             lists.expires[pattern]?.let { until ->
@@ -741,6 +809,40 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             }
             box.addView(row)
         }
+    }
+
+    /** Диалог за бележката на записа. Празна бележка я маха. */
+    private fun editNote(pattern: String, note: String) {
+        val input = EditText(a).apply {
+            setText(note)
+            setSelection(text.length)
+            hint = a.getString(R.string.list_note_edit_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(InputFilter.LengthFilter(ListNotes.MAX))
+            isSingleLine = true
+        }
+        val box = FrameLayout(a).apply {
+            setPadding(a.px(20), a.px(8), a.px(20), 0)
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(a)
+            .setTitle(a.getString(R.string.list_note_title, pattern))
+            .setView(box)
+            .setPositiveButton(R.string.save) { _, _ ->
+                // Записът може да е преместен в другия списък или махнат, докато диалогът е бил отворен.
+                // Екранът се опреснява от слушателя на списъците в MainActivity.
+                if (store.setNote(pattern, input.text.toString())) {
+                    hideCheckResult()
+                } else {
+                    a.toast(a.getString(R.string.list_note_gone, pattern))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        // Клавиатурата да се отвори веднага: диалогът е само за това поле.
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
+        input.requestFocus()
     }
 
     private fun confirmRemove(white: Boolean, pattern: String) {
@@ -766,16 +868,21 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             val found = if (checked) Contacts.lookup(a, number) else false
             // Без търсене (напр. скрит номер) достъпът пак има значение за графика с контактите.
             val readable = if (checked) found != null else Contacts.canRead(a)
-            NumberRules.decide(number, found == true, settings, lists, contactsReadable = readable)
-        }) { v -> showCheckResult(v, settings.home) }
+            val v = NumberRules.decide(number, found == true, settings, lists, contactsReadable = readable)
+            v to NumberRules.listNote(number, v.reason, settings.home, lists)
+        }) { (v, note) -> showCheckResult(v, settings.home, note) }
     }
 
-    private fun showCheckResult(v: Verdict, home: Country) {
+    /** "Ще бъде блокиран · В черния списък · Зъболекар": бележката на записа, заради който е решено. */
+    private fun showCheckResult(v: Verdict, home: Country, note: String?) {
         checkResult.visibility = View.VISIBLE
         checkResult.setBackgroundResource(if (v.allow) R.drawable.bg_pill_allow else R.drawable.bg_pill_block)
         checkResult.setTextColor(a.getColor(if (v.allow) R.color.on_primary_container else R.color.on_danger_container))
-        checkResult.text = a.getString(if (v.allow) R.string.check_allow else R.string.check_block) +
-            " · " + Texts.reason(a, v.reason, home)
+        checkResult.text = listOfNotNull(
+            a.getString(if (v.allow) R.string.check_allow else R.string.check_block),
+            Texts.reason(a, v.reason, home),
+            note,
+        ).joinToString(" · ")
     }
 
     /** Паузата или държавата са се сменили: старият отговор вече може да е грешен. */
@@ -798,6 +905,8 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
         )
         val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+        /** От толкова записа в двата списъка заедно над тях се появява търсене. */
+        const val SEARCH_FROM = 8
         const val STATE_DURATION = "list_duration"
         const val STATE_DURATION_DATE = "list_duration_date"
         const val HOUR_MS = 60 * 60 * 1000L

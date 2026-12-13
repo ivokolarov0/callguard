@@ -157,6 +157,14 @@
     <string name="list_remove_title">Да премахна %s?</string>
     <string name="list_remove_allow_text">Обажданията от него отново ще минават през обичайните правила.</string>
     <string name="list_remove_block_text">Обажданията от него отново ще минават през обичайните правила и може да звъннат.</string>
+    <string name="list_note_hint">Бележка (по желание), напр. зъболекар</string>
+    <string name="list_note_title">Бележка за %s</string>
+    <string name="list_note_edit_hint">напр. зъболекар или робообаждане от енергийна фирма</string>
+    <string name="list_note_edit_desc">Промени бележката за %s</string>
+    <string name="list_search_hint">Търси по номер или бележка</string>
+    <string name="list_no_matches">Няма съвпадения</string>
+    <string name="list_note_gone">%s вече не е в списъците, затова бележката не е запазена</string>
+    <string name="save">Запази</string>
 
     <string name="check_title">Провери номер</string>
     <string name="check_hint">напр. +44 20 7946 0000</string>

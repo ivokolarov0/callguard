@@ -41,11 +41,15 @@ data class CallerNotice(val country: Country, val allowedList: Boolean)
  *
  * [expires] пази края на временните записи (миг във времето, в ms): записът важи до него, без него.
  * Запис без край в [expires] е постоянен. Един запис е най-много в единия списък, затова стига една таблица.
+ *
+ * [notes] пази бележките на потребителя към записите ("зъболекар"), по същия начин: запис без
+ * бележка няма ред в таблицата. Бележката е един ред ([ListNotes.clean]).
  */
 data class NumberLists(
     val white: Set<String> = emptySet(),
     val black: Set<String> = emptySet(),
     val expires: Map<String, Long> = emptyMap(),
+    val notes: Map<String, String> = emptyMap(),
 ) {
     fun isExpired(pattern: String, now: Long): Boolean = expires[pattern]?.let { it <= now } == true
 
@@ -56,22 +60,40 @@ data class NumberLists(
             white = white.filterNotTo(HashSet()) { isExpired(it, now) },
             black = black.filterNotTo(HashSet()) { isExpired(it, now) },
             expires = expires.filterValues { it > now },
+            notes = notes.filterKeys { !isExpired(it, now) },
         )
     }
 
     /**
      * Добавя записа в единия списък и го маха от другия. [until] = 0: постоянен, иначе краят му.
      * Повторното добавяне сменя края, т.е. временен запис може да стане постоянен и обратно.
+     * С [note] = null бележката остава същата (и при преместване от другия списък), иначе се сменя;
+     * празна я маха.
      */
-    fun with(white: Boolean, pattern: String, until: Long = 0): NumberLists {
+    fun with(white: Boolean, pattern: String, until: Long = 0, note: String? = null): NumberLists {
         val expires = if (until == 0L) expires - pattern else expires + (pattern to until)
-        return if (white) NumberLists(this.white + pattern, black - pattern, expires)
-        else NumberLists(this.white - pattern, black + pattern, expires)
+        val notes = if (note == null) notes else notesWith(pattern, note)
+        return if (white) NumberLists(this.white + pattern, black - pattern, expires, notes)
+        else NumberLists(this.white - pattern, black + pattern, expires, notes)
     }
 
     fun without(white: Boolean, pattern: String): NumberLists =
-        if (white) copy(white = this.white - pattern, expires = expires - pattern)
-        else copy(black = black - pattern, expires = expires - pattern)
+        if (white) copy(white = this.white - pattern, expires = expires - pattern, notes = notes - pattern)
+        else copy(black = black - pattern, expires = expires - pattern, notes = notes - pattern)
+
+    fun isListed(pattern: String): Boolean = pattern in white || pattern in black
+
+    /** Сменя бележката на записа, в който от двата списъка да е. Празна я маха. Ако записа го няма, нищо не се сменя. */
+    fun withNote(pattern: String, note: String): NumberLists =
+        if (isListed(pattern)) copy(notes = notesWith(pattern, note)) else this
+
+    /** Бележката на записа или null, ако няма. */
+    fun noteOf(pattern: String?): String? = pattern?.let { notes[it] }?.takeIf { it.isNotEmpty() }
+
+    private fun notesWith(pattern: String, note: String): Map<String, String> {
+        val clean = ListNotes.clean(note)
+        return if (clean.isEmpty()) notes - pattern else notes + (pattern to clean)
+    }
 
     /** Най-ранният край на временен запис или null, ако няма временни. */
     fun nextExpiry(): Long? = expires.values.minOrNull()
@@ -83,7 +105,18 @@ data class NumberLists(
     fun serializeExpires(): Set<String> =
         expires.filterKeys { it in white || it in black }.mapTo(HashSet()) { (pattern, until) -> "$until\t$pattern" }
 
+    /** [notes] като редове "запис\tбележка" за SharedPreferences. Записи, които не са в списъците, отпадат. */
+    fun serializeNotes(): Set<String> =
+        notes.filterKeys { isListed(it) }.mapTo(HashSet()) { (pattern, note) -> "$pattern\t${ListNotes.clean(note)}" }
+
     companion object {
+        /** Обратното на [serializeNotes]. Повредените и празните редове се пропускат. */
+        fun parseNotes(lines: Set<String>?): Map<String, String> = lines.orEmpty().mapNotNull { line ->
+            val pattern = line.substringBefore('\t')
+            val note = ListNotes.clean(line.substringAfter('\t', ""))
+            if (pattern.isEmpty() || note.isEmpty()) null else pattern to note
+        }.toMap()
+
         /** Обратното на [serializeExpires]. Повредените редове се пропускат: записът им става постоянен. */
         fun parseExpires(lines: Set<String>?): Map<String, Long> = lines.orEmpty().mapNotNull { line ->
             val until = line.substringBefore('\t').toLongOrNull() ?: return@mapNotNull null
@@ -304,6 +337,32 @@ object NumberRules {
         if (white >= 0 && white >= black) return Verdict(true, origin, Reason.WHITELIST)
         if (black >= 0) return Verdict(false, origin, Reason.BLACKLIST)
         return null
+    }
+
+    /**
+     * Записът от [list], който съвпада с номера: най-конкретният, както при решението. null, ако няма.
+     * По него се показва бележката до блокираното обаждане и до резултата от "Провери номер".
+     */
+    fun matchingPattern(raw: String?, home: Country, list: Set<String>): String? {
+        val number = canonical(raw, home)
+        if (number.isEmpty()) return null
+        return list.map { it to matchScore(it, number) }.filter { it.second >= 0 }.maxByOrNull { it.second }?.first
+    }
+
+    /**
+     * Бележката на записа, заради който е взето решението ([Reason.WHITELIST] или [Reason.BLACKLIST]),
+     * или null. [pattern] е записът, запазен при блокирането ([Store.Entry.pattern]): бележката е
+     * негова, докато е в същия списък. Без него (записи отпреди бележките, "Провери номер") се търси
+     * записът, който съвпада сега.
+     */
+    fun listNote(raw: String?, reason: Reason, home: Country, lists: NumberLists, pattern: String = ""): String? {
+        val list = when (reason) {
+            Reason.WHITELIST -> lists.white
+            Reason.BLACKLIST -> lists.black
+            else -> return null
+        }
+        val entry = if (pattern.isNotEmpty()) pattern.takeIf { it in list } else matchingPattern(raw, home, list)
+        return lists.noteOf(entry)
     }
 
     /** Номерът е в белия или черния списък, като точен номер или по префикс. */

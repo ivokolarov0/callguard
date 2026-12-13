@@ -357,6 +357,15 @@
                 android:layout_marginTop="14dp"
                 android:hint="@string/lists_hint" />
 
+            <EditText
+                android:id="@+id/listNote"
+                style="@style/Input"
+                android:layout_marginTop="10dp"
+                android:hint="@string/list_note_hint"
+                android:importantForAutofill="no"
+                android:inputType="textCapSentences"
+                android:maxLength="60" />
+
             <!-- За колко време да важи новият запис: завинаги или до определен момент. -->
             <Button
                 android:id="@+id/listDuration"
@@ -394,6 +403,16 @@
                 android:layout_marginStart="-12dp"
                 android:layout_marginTop="4dp"
                 android:text="@string/add_country" />
+
+            <!-- Търсене по номер или бележка: само когато списъците станат дълги. -->
+            <EditText
+                android:id="@+id/listSearch"
+                style="@style/Input"
+                android:layout_marginTop="8dp"
+                android:hint="@string/list_search_hint"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/allowedTitle"

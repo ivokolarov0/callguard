@@ -160,6 +160,14 @@
     <string name="list_remove_title">Remove %s?</string>
     <string name="list_remove_allow_text">Calls from it will follow the normal rules again.</string>
     <string name="list_remove_block_text">Calls from it will follow the normal rules again and may ring.</string>
+    <string name="list_note_hint">Note (optional), e.g. dentist</string>
+    <string name="list_note_title">Note for %s</string>
+    <string name="list_note_edit_hint">e.g. dentist or energy company robocall</string>
+    <string name="list_note_edit_desc">Edit the note for %s</string>
+    <string name="list_search_hint">Search by number or note</string>
+    <string name="list_no_matches">No matches</string>
+    <string name="list_note_gone">%s is no longer on your lists, so the note wasn\'t saved</string>
+    <string name="save">Save</string>
 
     <string name="check_title">Check a number</string>
     <string name="check_hint">e.g. +44 20 7946 0000</string>

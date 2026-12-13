@@ -53,6 +53,8 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     private val statsNumbers: LinearLayout = a.findViewById(R.id.statsNumbers)
     private val statsSince: TextView = a.findViewById(R.id.statsSince)
     private var stats: Stats? = null
+    /** Последно прочетеният лог и общият брояч, за да се покажат наново при смяна на бележките. */
+    private var log: Pair<List<Store.Entry>, Long>? = null
     private var statsDays = savedInstanceState?.getInt(STATE_STATS_DAYS, 7) ?: 7
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var pauseListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -201,10 +203,16 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     /** Файловете се четат във фонова нишка; на екрана се показват само последните [LOG_ROWS] записа. */
     fun refreshLog() {
         a.load({ Triple(store.blocked(), store.totalBlocked(), store.stats()) }) { (entries, total, stats) ->
+            log = entries to total
             showLog(entries, total)
             this.stats = stats
             showStats()
         }
+    }
+
+    /** Списъците са се сменили: бележките до обажданията идват от тях, а файлът не се чете наново. */
+    fun listsChanged() {
+        log?.let { (entries, total) -> showLog(entries, total) }
     }
 
     private fun showLog(entries: List<Store.Entry>, total: Long) {
@@ -222,15 +230,18 @@ class HomeTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         val locale = a.appLocale()
         val format = SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale)
         val home = a.home()
+        val lists = store.lists()
         logBox.removeAllViews()
         for (e in entries.take(LOG_ROWS)) {
             val row = a.layoutInflater.inflate(R.layout.item_blocked, logBox, false)
             val hidden = Texts.isHidden(e.number)
             val time = format.format(Date(e.time))
             row.findViewById<TextView>(R.id.number).text = if (hidden) a.getString(R.string.hidden_number) else e.number
-            // При скрит номер причината е същата като заглавието, затова показваме само часа.
+            // При скрит номер причината е същата като заглавието, затова показваме само часа. При
+            // черния списък и бележката на записа, който го е блокирал: "В черния списък · Зъболекар · 14:05".
+            val note = if (hidden) null else Reason.of(e.reason)?.let { NumberRules.listNote(e.number, it, home, lists, e.pattern) }
             row.findViewById<TextView>(R.id.detail).text =
-                if (hidden) time else "${Texts.logReason(a, e.reason, home)} · $time"
+                if (hidden) time else listOfNotNull(Texts.logReason(a, e.reason, home), note, time).joinToString(" · ")
             // Заглушен от графика номер не би звъннал и от белия списък: "Винаги пускай" само би объркало.
             val silenced = e.reason == Reason.SCHEDULE_SILENCED.name
             val pattern = if (hidden || silenced) null else NumberRules.listPattern(e.number, home)
