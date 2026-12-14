@@ -37,6 +37,8 @@
     <string name="tab_home">Начало</string>
     <string name="tab_recent">Последни</string>
     <string name="tab_settings">Настройки</string>
+    <!-- TalkBack за броя в картата на "Начало": %s е "12 блокирани обаждания". -->
+    <string name="blocked_count_open">%s. Покажи блокираните обаждания</string>
 
     <string name="settings_title">Настройки</string>
     <string name="setting_country">Твоята държава</string>

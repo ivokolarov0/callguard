@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Раздел "Начало": състояние, блокирани обаждания, статистика. -->
+<!-- Раздел "Начало": състояние и твоите списъци. Обажданията и статистиката са в tab_recent. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/pageHome"
     style="@style/TabPage">
@@ -64,15 +64,22 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
-                android:minHeight="40dp"
+                android:minHeight="48dp"
                 android:orientation="horizontal">
 
+                <!-- "12 блокирани обаждания ›": отваря списъка им в "Последни". -->
                 <TextView
                     android:id="@+id/blockedCount"
                     style="@style/Text.Label"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1" />
+                    android:layout_marginStart="-8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_text"
+                    android:minHeight="48dp"
+                    android:gravity="center_vertical"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp" />
 
                 <Button
                     android:id="@+id/pauseButton"
@@ -83,182 +90,123 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Блокирани обаждания -->
-        <LinearLayout
-            android:id="@+id/logCard"
-            style="@style/Card">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    style="@style/SectionTitle"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:text="@string/log_title" />
-
-                <Button
-                    android:id="@+id/clearLog"
-                    style="@style/Btn.Text"
-                    android:layout_width="wrap_content"
-                    android:text="@string/log_clear" />
-            </LinearLayout>
+        <!-- Бял и черен списък (ListsSection) -->
+        <LinearLayout style="@style/Card">
 
             <TextView
-                android:id="@+id/logEmpty"
+                style="@style/SectionTitle"
+                android:text="@string/lists_title" />
+
+            <TextView
                 style="@style/Text.Caption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="@string/log_empty" />
+                android:text="@string/lists_desc" />
 
-            <TextView
-                android:id="@+id/logHint"
-                style="@style/Text.Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/log_tap_hint" />
+            <EditText
+                android:id="@+id/listInput"
+                style="@style/Input"
+                android:layout_marginTop="14dp"
+                android:hint="@string/lists_hint" />
+
+            <EditText
+                android:id="@+id/listNote"
+                style="@style/Input"
+                android:layout_marginTop="10dp"
+                android:hint="@string/list_note_hint"
+                android:importantForAutofill="no"
+                android:inputType="textCapSentences"
+                android:maxLength="60" />
+
+            <!-- За колко време да важи новият запис: завинаги или до определен момент. -->
+            <Button
+                android:id="@+id/listDuration"
+                style="@style/Btn.Text"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="4dp" />
 
             <LinearLayout
-                android:id="@+id/logBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/addAllow"
+                    style="@style/Btn.Allow"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/add_allow" />
+
+                <Button
+                    android:id="@+id/addBlock"
+                    style="@style/Btn.Block"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:text="@string/add_block" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/addCountry"
+                style="@style/Btn.Text"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/add_country" />
+
+            <!-- Търсене по номер или бележка: само когато списъците станат дълги. -->
+            <EditText
+                android:id="@+id/listSearch"
+                style="@style/Input"
+                android:layout_marginTop="8dp"
+                android:hint="@string/list_search_hint"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/allowedTitle"
+                style="@style/ListTitle" />
+
+            <LinearLayout
+                android:id="@+id/allowedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
             <TextView
-                android:id="@+id/logMore"
-                style="@style/Text.Caption"
+                android:id="@+id/blockedTitle"
+                style="@style/ListTitle" />
+
+            <LinearLayout
+                android:id="@+id/blockedBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:visibility="gone" />
-        </LinearLayout>
+                android:orientation="vertical" />
 
-        <!-- Статистика -->
-        <LinearLayout style="@style/Card">
-
+            <!-- Изнасяне и внасяне от файл (ListsTransfer): за нов телефон или нова инсталация -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
-                <TextView
-                    style="@style/SectionTitle"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:text="@string/stats_title" />
-
                 <Button
-                    android:id="@+id/resetStats"
+                    android:id="@+id/exportLists"
                     style="@style/Btn.Text"
                     android:layout_width="wrap_content"
-                    android:visibility="gone"
-                    android:text="@string/stats_reset" />
+                    android:text="@string/lists_export" />
+
+                <Button
+                    android:id="@+id/importLists"
+                    style="@style/Btn.Text"
+                    android:layout_width="wrap_content"
+                    android:text="@string/lists_import" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/statsEmpty"
-                style="@style/Text.Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/stats_empty"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:id="@+id/statsContent"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/range7"
-                        style="@style/Text.Label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:gravity="center"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:text="@string/stats_range_7" />
-
-                    <TextView
-                        android:id="@+id/range30"
-                        style="@style/Text.Label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_marginStart="8dp"
-                        android:gravity="center"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:text="@string/stats_range_30" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/statsSummary"
-                    style="@style/Text.BodyMedium"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp" />
-
-                <bg.callguard.BarChartView
-                    android:id="@+id/statsChart"
-                    android:layout_width="match_parent"
-                    android:layout_height="140dp"
-                    android:layout_marginTop="8dp" />
-
-                <TextView
-                    style="@style/ListTitle"
-                    android:text="@string/stats_by_reason" />
-
-                <LinearLayout
-                    android:id="@+id/statsReasons"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-
-                <TextView
-                    android:id="@+id/statsCountriesTitle"
-                    style="@style/ListTitle"
-                    android:text="@string/stats_top_countries" />
-
-                <LinearLayout
-                    android:id="@+id/statsCountries"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-
-                <TextView
-                    android:id="@+id/statsNumbersTitle"
-                    style="@style/ListTitle"
-                    android:text="@string/stats_top_numbers" />
-
-                <LinearLayout
-                    android:id="@+id/statsNumbers"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/statsSince"
-                style="@style/Text.Caption"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

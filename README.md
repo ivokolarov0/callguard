@@ -8,8 +8,8 @@ No INTERNET permission, no ads, no analytics, no cloud.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/home.png" width="200" alt="Home tab: protection is on, the blocked calls and the statistics"></td>
-    <td><img src="docs/screenshots/recent.png" width="200" alt="Recent calls tab: calls that rang, each with a Block button"></td>
+    <td><img src="docs/screenshots/home.png" width="200" alt="Home tab: protection is on, and your lists"></td>
+    <td><img src="docs/screenshots/recent.png" width="200" alt="Recent calls tab: blocked calls, calls that rang with a Block button, and the statistics"></td>
     <td><img src="docs/screenshots/settings.png" width="200" alt="Settings tab: your country and the settings"></td>
   </tr>
   <tr>
@@ -81,7 +81,7 @@ code, so they count as one country.
 
 ### Allowed and blocked lists
 
-You add entries yourself in the app, under Settings › Your lists. An entry is either one number or a prefix ending in `*`:
+You add entries yourself in the app, under Home › Your lists. An entry is either one number or a prefix ending in `*`:
 
 - `0888123456` matches that number in every format (`0888…`, `+359888…`, `00359888…`).
 - `+44*` matches every UK number, and `0700*` matches every `+359700…` number.
@@ -97,7 +97,7 @@ Adding the same entry again replaces its end time, so you can make a temporary e
 
 You can give an entry a short note, such as "dentist" or "energy company robocall", when you add it,
 or later by tapping it. The note is shown under the number, next to the blocked calls that the entry
-blocked (on Home), and in the result of "Check a number". Once the lists get long, a search box above
+blocked (on the Recent calls tab), and in the result of "Check a number". Once the lists get long, a search box above
 them finds entries by number or by note.
 
 If a number matches both lists, the more specific entry wins: an exact number beats a prefix, and a
@@ -110,7 +110,7 @@ call is shown while it lasts, and your phone then shows its own missed-call noti
 ### Export and import
 
 Android's own backup doesn't keep CallGuard's lists, so uninstalling the app or moving to a new phone
-loses them. To keep them, go to Settings, tap "Export lists" at the bottom of "Your lists" and pick
+loses them. To keep them, go to Home, tap "Export lists" at the bottom of "Your lists" and pick
 where the file goes (Downloads, Google Drive, a USB stick). On the other phone, tap "Import lists" and
 pick that file. Notes and the end of temporary entries go with the numbers. CallGuard tells you how
 many numbers it found and asks whether to add them to your lists or replace your lists with them. If
@@ -289,14 +289,15 @@ corner. It follows your phone's light or dark theme.
 
 The app has three tabs at the bottom:
 
-- **Home**: whether protection is on, the Pause button, the blocked calls list and the statistics.
-- **Recent calls**: calls that rang, so you can block a number that got through.
-- **Settings**: your country and the other settings, your schedules, your allowed and blocked
-  lists, and "Check a number".
+- **Home**: whether protection is on, the Pause button, and your allowed and blocked lists. Tap
+  the blocked calls count on the status card to open the blocked calls list.
+- **Recent calls**: the blocked calls, then the calls that rang (so you can block a number that
+  got through), then the statistics, with a line between each section.
+- **Settings**: your country and the other settings, your schedules, and "Check a number".
 
 Tap a number in the blocked calls list to add it to your allowed list.
 
-The Recent calls tab lists the latest 50 calls that rang, so a number that got through can be
+The calls that rang are the latest 50, so a number that got through can be
 blocked in one tap with its Block button. Tap the number itself to choose whether to always block
 it or always allow it. Only calls let through by your country setting or as a contact show up there: numbers on
 your lists, hidden numbers and short numbers like 112 don't. CallGuard keeps this list itself
@@ -304,7 +305,7 @@ rather than reading your phone's call log, so it needs no extra permission, but 
 that came in while CallGuard was your caller ID & spam app. Like the blocked calls list, it stays on
 your phone, and its Clear button deletes it.
 
-The Statistics section on the Home tab shows how many calls were blocked each day over the last 7 or 30 days, and
+The Statistics section on the Recent calls tab shows how many calls were blocked each day over the last 7 or 30 days, and
 the totals by reason, country and number. It's kept apart from the blocked calls list, which holds
 only the latest 200 calls, so clearing the list doesn't reset it. Reset it with its own button.
 

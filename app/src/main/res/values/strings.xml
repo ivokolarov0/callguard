@@ -40,6 +40,8 @@
     <string name="tab_home">Home</string>
     <string name="tab_recent">Recent calls</string>
     <string name="tab_settings">Settings</string>
+    <!-- TalkBack за броя в картата на "Начало": %s е "12 calls blocked". -->
+    <string name="blocked_count_open">%s. Show the blocked calls</string>
 
     <string name="settings_title">Settings</string>
     <string name="setting_country">Your country</string>

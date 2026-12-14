@@ -49,6 +49,17 @@
         <item name="android:layout_marginTop">16dp</item>
         <item name="android:layout_marginBottom">2dp</item>
     </style>
+    <!-- Ясна черта между картите в "Последни": блокираните, пуснатите и статистиката. -->
+    <style name="SectionDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:layout_marginBottom">16dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:background">@color/divider</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
     <style name="SwitchRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

@@ -8,6 +8,7 @@
     <color name="on_surface">#18201B</color>
     <color name="on_surface_variant">#5A645E</color>
     <color name="outline">#E1E7E3</color>
+    <color name="divider">#BFC9C3</color>
     <color name="input_bg">#F3F6F4</color>
     <color name="chip_bg">#E6ECE8</color>
     <color name="ripple">#1F000000</color>
