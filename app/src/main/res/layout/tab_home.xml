@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Раздел "Начало": състояние и твоите списъци. Обажданията и статистиката са в tab_recent. -->
+<!-- The "Home" tab: status and your lists. Calls and statistics are in tab_recent. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/pageHome"
     style="@style/TabPage">
 
     <LinearLayout style="@style/TabContent">
 
-        <!-- Състояние -->
+        <!-- Status -->
         <LinearLayout
             android:id="@+id/statusCard"
             android:layout_width="match_parent"
@@ -67,7 +67,7 @@
                 android:minHeight="48dp"
                 android:orientation="horizontal">
 
-                <!-- "12 блокирани обаждания ›": отваря списъка им в "Последни". -->
+                <!-- "12 calls blocked ›": opens their list in "Recent". -->
                 <TextView
                     android:id="@+id/blockedCount"
                     style="@style/Text.Label"
@@ -90,7 +90,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Бял и черен списък (ListsSection) -->
+        <!-- Whitelist and blacklist (ListsSection) -->
         <LinearLayout style="@style/Card">
 
             <TextView
@@ -119,7 +119,7 @@
                 android:inputType="textCapSentences"
                 android:maxLength="60" />
 
-            <!-- За колко време да важи новият запис: завинаги или до определен момент. -->
+            <!-- How long the new entry applies: forever or until a set time. -->
             <Button
                 android:id="@+id/listDuration"
                 style="@style/Btn.Text"
@@ -157,7 +157,7 @@
                 android:layout_marginTop="4dp"
                 android:text="@string/add_country" />
 
-            <!-- Търсене по номер или бележка: само когато списъците станат дълги. -->
+            <!-- Search by number or note: only once the lists get long. -->
             <EditText
                 android:id="@+id/listSearch"
                 style="@style/Input"
@@ -187,7 +187,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <!-- Изнасяне и внасяне от файл (ListsTransfer): за нов телефон или нова инсталация -->
+            <!-- Export to and import from a file (ListsTransfer): for a new phone or a fresh install -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

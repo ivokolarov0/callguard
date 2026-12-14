@@ -1,15 +1,15 @@
 package bg.callguard
 
 /**
- * Броячи на блокираните обаждания: по дни, по причина, по държава и по номер. Пазят се отделно от
- * лога, защото той държи само последните [Store.MAX] записа и се изтрива с "Изчисти".
- * Чиста логика без Android зависимости, за да се тества с обикновени unit тестове.
+ * Counters of blocked calls: by day, by reason, by country and by number. They are kept apart from
+ * the log, because it holds only the last [Store.MAX] entries and is wiped by "Clear".
+ * Pure logic without Android dependencies, so it can be tested with plain unit tests.
  *
- * @param since кога са започнали броячите (при първи старт или след "Нулирай").
- * @param days блокирани за деня; ключът е денят от 1970-01-01 по местно време.
- * @param reasons ключът е [Reason.name].
- * @param countries ключът е ISO кодът; [HIDDEN] за скрит номер, [UNKNOWN] за непознат код.
- * @param numbers ключът е номерът в каноничен вид ([NumberRules.canonical]); скритите не влизат.
+ * @param since when the counters started (on first launch or after "Reset").
+ * @param days blocked per day; the key is the day since 1970-01-01 in local time.
+ * @param reasons the key is [Reason.name].
+ * @param countries the key is the ISO code; [HIDDEN] for a hidden number, [UNKNOWN] for an unknown code.
+ * @param numbers the key is the number in canonical form ([NumberRules.canonical]); hidden ones are not counted.
  */
 data class Stats(
     val since: Long,
@@ -24,7 +24,7 @@ data class Stats(
 
     fun isEmpty(): Boolean = total == 0
 
-    /** Едно блокирано обаждане. [number] е каноничен или "" за скрит. */
+    /** One blocked call. [number] is canonical, or "" for hidden. */
     fun add(time: Long, day: Long, number: String, reason: String, country: String): Stats {
         val n = if (number.isEmpty()) numbers else numbers + (number to NumberCount((numbers[number]?.count ?: 0) + 1, time))
         return copy(
@@ -35,12 +35,12 @@ data class Stats(
         )
     }
 
-    /** Броят за всеки от последните [count] дни, най-старият първи; [today] е последният. */
+    /** The count for each of the last [count] days, oldest first; [today] is the last one. */
     fun lastDays(today: Long, count: Int): List<Int> = (today - count + 1..today).map { days[it] ?: 0 }
 
     fun topReasons(): List<Pair<String, Int>> = top(reasons, Int.MAX_VALUE)
 
-    /** Без скритите: те се виждат при причините. */
+    /** Without the hidden ones: they show under reasons. */
     fun topCountries(limit: Int): List<Pair<String, Int>> = top(countries - HIDDEN, limit)
 
     fun topNumbers(limit: Int): List<Pair<String, Int>> =
@@ -49,7 +49,7 @@ data class Stats(
             .take(limit)
             .map { it.key to it.value.count }
 
-    /** Ред по ред: `s since`, `d ден брой`, `r причина брой`, `c държава брой`, `n номер брой последно`. */
+    /** One per line: `s since`, `d day count`, `r reason count`, `c country count`, `n number count last`. */
     fun serialize(): String = buildString {
         append("s\t").append(since).append('\n')
         for ((k, v) in days.toSortedMap()) append("d\t").append(k).append('\t').append(v).append('\n')
@@ -61,12 +61,12 @@ data class Stats(
     companion object {
         const val HIDDEN = "-"
         const val UNKNOWN = "?"
-        /** Дните назад, които се пазят. Екранът показва най-много 30. */
+        /** How many days back are kept. The screen shows at most 30. */
         const val KEEP_DAYS = 366
-        /** Колко различни номера се пазят. Над това отпадат най-рядко и най-отдавна блокираните. */
+        /** How many distinct numbers are kept. Beyond that, the least often and least recently blocked are dropped. */
         const val KEEP_NUMBERS = 300
 
-        /** Повредените редове се пропускат. null, ако няма ред `s` (файлът не е от тази версия). */
+        /** Corrupt lines are skipped. null if there is no `s` line (the file is not from this version). */
         fun parse(text: String): Stats? {
             var since: Long? = null
             val days = HashMap<Long, Int>()
@@ -93,7 +93,7 @@ data class Stats(
             return since?.let { Stats(it, days, reasons, countries, numbers) }
         }
 
-        /** Номерът (каноничен, "" за скрит) и държавата, под които се брои едно обаждане. */
+        /** The number (canonical, "" for hidden) and the country a call is counted under. */
         fun keys(raw: String, home: Country): Pair<String, String> {
             val number = NumberRules.canonical(raw, home)
             if (number.isEmpty()) return "" to HIDDEN

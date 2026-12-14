@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Натискане на реда сменя бележката. -->
+<!-- Tapping the row changes the note. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
-        <!-- Бележката и държавата на номера или префикса, ако ги има. -->
+        <!-- The note and the country of the number or prefix, if any. -->
         <TextView
             android:id="@+id/detail"
             style="@style/Text.Caption"
@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:visibility="gone" />
 
-        <!-- Колко остава на временния запис. -->
+        <!-- How long a temporary entry has left. -->
         <TextView
             android:id="@+id/expires"
             style="@style/Text.Caption"

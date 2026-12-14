@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-4 x 1 клетки: на 3 текстът при пауза (и на български) не се събира. Може да се смали до 3 и се
-разтяга само на ширина. Опреснява се от приложението, не по график.
+4 x 1 cells: at 3 the paused text (also in Bulgarian) does not fit. It can be shrunk to 3 and
+resizes only horizontally. The app refreshes it, not a schedule.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"

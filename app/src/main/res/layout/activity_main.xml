@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Горна лента, разделите (tab_home, tab_recent, tab_settings) един върху друг и долна лента. -->
+<!-- Top bar, the tabs (tab_home, tab_recent, tab_settings) stacked on top of each other, and the bottom bar. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- Горна лента -->
+    <!-- Top bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -59,7 +59,7 @@
         <include layout="@layout/tab_settings" />
     </FrameLayout>
 
-    <!-- Долна лента с разделите -->
+    <!-- Bottom bar with the tabs -->
     <LinearLayout
         android:id="@+id/tabBar"
         android:layout_width="match_parent"

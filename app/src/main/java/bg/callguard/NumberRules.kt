@@ -1,49 +1,49 @@
 package bg.callguard
 
 /**
- * Откъде идва номерът спрямо избраната държава. LOCAL = национален формат (0888…) или къс номер
- * (112, 1xx): такъв номер винаги е от своята мрежа.
+ * Where the number comes from relative to the selected country. LOCAL = national format (0888…) or a
+ * short number (112, 1xx): such a number is always from the home network.
  */
 enum class Origin { HOME, LOCAL, FOREIGN, HIDDEN }
 
 data class Settings(
-    /** Блокирай номерата извън [home]. Списъците и скритите номера не зависят от това. */
+    /** Block numbers from outside [home]. The lists and hidden numbers do not depend on this. */
     val enabled: Boolean = true,
     val allowContacts: Boolean = true,
     val allowHidden: Boolean = true,
-    /** Държавата на потребителя: нейните номера не са чужди, а националният формат се допълва с кода ѝ. */
+    /** The user's country: its numbers are not foreign, and the national format gets its code added. */
     val home: Country = Countries.DEFAULT,
-    /** Известие с държавата при пуснато обаждане от чужд непознат номер. */
+    /** A notification with the country when a call from an unknown foreign number is let through. */
     val showCountry: Boolean = false,
     /**
-     * Блокирай всеки номер, който не е в контактите. Не зависи от [enabled], както списъците и
-     * скритите номера. Късите номера (112, 1xx) винаги минават.
+     * Block every number that is not in the contacts. Does not depend on [enabled], like the lists and
+     * hidden numbers. Short numbers (112, 1xx) always get through.
      */
     val onlyContacts: Boolean = false,
     /**
-     * Защитата е на пауза ([Protection]): всяко обаждане минава, без да се гледат другите правила.
-     * Store го чете от [Store.pausedUntil], но не го записва с останалите настройки.
+     * Protection is paused ([Protection]): every call goes through, without looking at the other rules.
+     * Store reads it from [Store.pausedUntil], but does not save it with the other settings.
      */
     val paused: Boolean = false,
     /**
-     * Режимите на графиците, активни в момента ([Schedules.modes]). Store ги смята при четене по
-     * часовника на телефона, но не ги записва с останалите настройки.
+     * The schedule modes active right now ([Schedules.modes]). Store works them out on read from the
+     * phone's clock, but does not save them with the other settings.
      */
     val schedule: Set<ScheduleMode> = emptySet(),
 )
 
-/** Какво да пише в известието за пуснато обаждане: държавата и дали номерът е в белия списък. */
+/** What the notification for an allowed call says: the country and whether the number is in the whitelist. */
 data class CallerNotice(val country: Country, val allowedList: Boolean)
 
 /**
- * Списъци, които потребителят попълва сам. Всеки запис е номер в каноничен вид ([NumberRules.canonical])
- * или префикс със `*` накрая (`+44*`, `+359700*`).
+ * Lists the user fills in themselves. Each entry is a number in canonical form ([NumberRules.canonical])
+ * or a prefix ending in `*` (`+44*`, `+359700*`).
  *
- * [expires] пази края на временните записи (миг във времето, в ms): записът важи до него, без него.
- * Запис без край в [expires] е постоянен. Един запис е най-много в единия списък, затова стига една таблица.
+ * [expires] keeps the end of temporary entries (an instant in ms): the entry applies until then, exclusive.
+ * An entry without an end in [expires] is permanent. An entry is in at most one list, so one table is enough.
  *
- * [notes] пази бележките на потребителя към записите ("зъболекар"), по същия начин: запис без
- * бележка няма ред в таблицата. Бележката е един ред ([ListNotes.clean]).
+ * [notes] keeps the user's notes on entries ("dentist") the same way: an entry without a note has no
+ * row in the table. A note is a single line ([ListNotes.clean]).
  */
 data class NumberLists(
     val white: Set<String> = emptySet(),
@@ -53,7 +53,7 @@ data class NumberLists(
 ) {
     fun isExpired(pattern: String, now: Long): Boolean = expires[pattern]?.let { it <= now } == true
 
-    /** Без изтеклите записи. Ако няма такива, връща същия обект. */
+    /** Without the expired entries. If there are none, returns the same object. */
     fun active(now: Long): NumberLists {
         if (expires.values.none { it <= now }) return this
         return NumberLists(
@@ -65,10 +65,10 @@ data class NumberLists(
     }
 
     /**
-     * Добавя записа в единия списък и го маха от другия. [until] = 0: постоянен, иначе краят му.
-     * Повторното добавяне сменя края, т.е. временен запис може да стане постоянен и обратно.
-     * С [note] = null бележката остава същата (и при преместване от другия списък), иначе се сменя;
-     * празна я маха.
+     * Adds the entry to one list and removes it from the other. [until] = 0: permanent, otherwise its end.
+     * Adding again changes the end, i.e. a temporary entry can become permanent and vice versa.
+     * With [note] = null the note stays the same (also when moving from the other list), otherwise it is
+     * replaced; an empty one removes it.
      */
     fun with(white: Boolean, pattern: String, until: Long = 0, note: String? = null): NumberLists {
         val expires = if (until == 0L) expires - pattern else expires + (pattern to until)
@@ -83,11 +83,11 @@ data class NumberLists(
 
     fun isListed(pattern: String): Boolean = pattern in white || pattern in black
 
-    /** Сменя бележката на записа, в който от двата списъка да е. Празна я маха. Ако записа го няма, нищо не се сменя. */
+    /** Changes the entry's note, in whichever list it is. An empty note removes it. If the entry is missing, nothing changes. */
     fun withNote(pattern: String, note: String): NumberLists =
         if (isListed(pattern)) copy(notes = notesWith(pattern, note)) else this
 
-    /** Бележката на записа или null, ако няма. */
+    /** The entry's note, or null if it has none. */
     fun noteOf(pattern: String?): String? = pattern?.let { notes[it] }?.takeIf { it.isNotEmpty() }
 
     private fun notesWith(pattern: String, note: String): Map<String, String> {
@@ -95,29 +95,29 @@ data class NumberLists(
         return if (clean.isEmpty()) notes - pattern else notes + (pattern to clean)
     }
 
-    /** Най-ранният край на временен запис или null, ако няма временни. */
+    /** The earliest end of a temporary entry, or null if there are none. */
     fun nextExpiry(): Long? = expires.values.minOrNull()
 
-    /** Кога ще се смени някой текст "Остават…" ([TimeLeft.nextChange]) или null, ако няма временни записи. */
+    /** When some "… left" text will change ([TimeLeft.nextChange]), or null if there are no temporary entries. */
     fun nextTimeLeftChange(now: Long): Long? = expires.values.minOfOrNull { TimeLeft.nextChange(it, now) }
 
-    /** [expires] като редове "край\tзапис" за SharedPreferences. Записи, които не са в списъците, отпадат. */
+    /** [expires] as "end\tentry" lines for SharedPreferences. Entries not in the lists are dropped. */
     fun serializeExpires(): Set<String> =
         expires.filterKeys { it in white || it in black }.mapTo(HashSet()) { (pattern, until) -> "$until\t$pattern" }
 
-    /** [notes] като редове "запис\tбележка" за SharedPreferences. Записи, които не са в списъците, отпадат. */
+    /** [notes] as "entry\tnote" lines for SharedPreferences. Entries not in the lists are dropped. */
     fun serializeNotes(): Set<String> =
         notes.filterKeys { isListed(it) }.mapTo(HashSet()) { (pattern, note) -> "$pattern\t${ListNotes.clean(note)}" }
 
     companion object {
-        /** Обратното на [serializeNotes]. Повредените и празните редове се пропускат. */
+        /** The reverse of [serializeNotes]. Corrupt and empty lines are skipped. */
         fun parseNotes(lines: Set<String>?): Map<String, String> = lines.orEmpty().mapNotNull { line ->
             val pattern = line.substringBefore('\t')
             val note = ListNotes.clean(line.substringAfter('\t', ""))
             if (pattern.isEmpty() || note.isEmpty()) null else pattern to note
         }.toMap()
 
-        /** Обратното на [serializeExpires]. Повредените редове се пропускат: записът им става постоянен. */
+        /** The reverse of [serializeExpires]. Corrupt lines are skipped: their entry becomes permanent. */
         fun parseExpires(lines: Set<String>?): Map<String, Long> = lines.orEmpty().mapNotNull { line ->
             val until = line.substringBefore('\t').toLongOrNull() ?: return@mapNotNull null
             val pattern = line.substringAfter('\t', "")
@@ -126,7 +126,7 @@ data class NumberLists(
     }
 }
 
-/** Колко остава до края на временен запис, закръглено нагоре, в най-подходящата единица. */
+/** How long until a temporary entry ends, rounded up, in the most suitable unit. */
 data class TimeLeft(val amount: Int, val unit: Unit) {
     enum class Unit { MINUTES, HOURS, DAYS }
 
@@ -135,10 +135,10 @@ data class TimeLeft(val amount: Int, val unit: Unit) {
         private const val HOUR = 60 * MINUTE
         private const val DAY = 24 * HOUR
 
-        /** Над толкова остатъкът е в дни: запис "за 1 ден" показва "1 ден", а не "24 часа". */
+        /** Above this the remainder is in days: an entry "for 1 day" shows "1 day", not "24 hours". */
         private const val DAYS_ABOVE = 23 * HOUR
 
-        /** До час: в минути; до [DAYS_ABOVE]: в часове; иначе в дни. Изтеклият запис е "1 минута". */
+        /** Up to an hour: in minutes; up to [DAYS_ABOVE]: in hours; otherwise in days. An expired entry is "1 minute". */
         fun of(until: Long, now: Long): TimeLeft {
             val left = (until - now).coerceAtLeast(1)
             val unit = unitFor(left)
@@ -146,8 +146,8 @@ data class TimeLeft(val amount: Int, val unit: Unit) {
         }
 
         /**
-         * Мигът, в който текстът от [of] ще се смени (с една единица надолу или към по-малка единица).
-         * Най-късно е [until]. Екранът се опреснява тогава, а не през минута.
+         * The instant the text from [of] will change (down by one unit or to a smaller unit).
+         * At the latest it is [until]. The screen refreshes then, not every minute.
          */
         fun nextChange(until: Long, now: Long): Long {
             val left = until - now
@@ -180,18 +180,18 @@ data class TimeLeft(val amount: Int, val unit: Unit) {
     }
 }
 
-/** Защо е взето решението. Текстът за потребителя е в ресурсите (Texts.reason), за да се превежда. */
+/** Why the decision was made. The user-facing text is in the resources (Texts.reason), so it can be translated. */
 enum class Reason {
     FILTER_OFF, HOME, LOCAL, HIDDEN_ALLOWED, HIDDEN, WHITELIST, BLACKLIST, FOREIGN_CONTACT, FOREIGN, NOT_CONTACT, ERROR, PAUSED,
 
-    /** Блокиран от график ("само белият списък" или "белият списък и контактите"). */
+    /** Blocked by a schedule ("whitelist only" or "whitelist and contacts"). */
     SCHEDULE,
 
-    /** Би звъннал, но графикът "заглуши всички" го заглушава, каквото и да е избрано за блокираните. */
+    /** Would have rung, but the "silence all" schedule silences it, whatever is chosen for blocked calls. */
     SCHEDULE_SILENCED;
 
     companion object {
-        /** Причината от лога. Записите до версия 1.1 я пазят като български текст, а не като код. */
+        /** The reason from the log. Entries up to version 1.1 store it as Bulgarian text, not as a code. */
         fun of(code: String): Reason? = entries.firstOrNull { it.name == code } ?: LEGACY[code]
 
         private val LEGACY = mapOf(
@@ -211,13 +211,13 @@ enum class Reason {
 
 data class Verdict(val allow: Boolean, val origin: Origin, val reason: Reason)
 
-/** Чиста логика без Android зависимости, за да се тества с обикновени unit тестове. */
+/** Pure logic without Android dependencies, so it can be tested with plain unit tests. */
 object NumberRules {
 
-    /** "+44…@ims.domain;user=phone" -> "+44…". Цифрите от домейна не бива да влизат в номера. */
+    /** "+44…@ims.domain;user=phone" -> "+44…". Digits from the domain must not end up in the number. */
     fun stripSipParts(raw: String?): String? = raw?.substringBefore('@')?.substringBefore(';')
 
-    /** Оставя само цифрите и водещия `+`. "anonymous", "" и null стават "". */
+    /** Keeps only the digits and a leading `+`. "anonymous", "" and null become "". */
     fun normalize(raw: String?): String {
         val number = stripSipParts(raw) ?: return ""
         val sb = StringBuilder()
@@ -230,7 +230,7 @@ object NumberRules {
         return if (sb.length == 1 && sb[0] == '+') "" else sb.toString()
     }
 
-    /** Нормализиран номер с международен префикс (00…, 011… в САЩ) -> +…; null, ако е национален. */
+    /** A normalized number with an international prefix (00…, 011… in the US) -> +…; null if it is national. */
     private fun international(n: String, home: Country): String? = when {
         n.startsWith("+") -> n
         home.exit != "00" && n.startsWith(home.exit) -> "+" + n.substring(home.exit.length)
@@ -242,25 +242,25 @@ object NumberRules {
         val n = normalize(raw)
         if (n.isEmpty()) return Origin.HIDDEN
         val intl = international(n, home) ?: return Origin.LOCAL
-        // По най-дългия код: за САЩ +1 876… е Ямайка, а за Русия +7 7… е Казахстан, т.е. чужди.
+        // By the longest code: for the US +1 876… is Jamaica, and for Russia +7 7… is Kazakhstan, i.e. foreign.
         return if (Countries.forNumber(intl, home)?.code == home.code) Origin.HOME else Origin.FOREIGN
     }
 
     /**
-     * Един и същ номер в различни формати става еднакъв, за да се сравнява със списъците.
-     * За България 0888…, 00359888… и +359888… стават +359888…; 0044… става +44…; 112 става +359112.
+     * The same number in different formats becomes identical, so it can be compared with the lists.
+     * For Bulgaria 0888…, 00359888… and +359888… become +359888…; 0044… becomes +44…; 112 becomes +359112.
      */
     fun canonical(raw: String?, home: Country): String {
         val n = normalize(raw)
         if (n.isEmpty()) return n
         international(n, home)?.let { return it }
         val rest = if (home.trunk.isNotEmpty() && n.startsWith(home.trunk)) n.substring(home.trunk.length) else n
-        // В NANP пълният национален номер е 10 цифри и сам носи областния код (876… за Ямайка).
+        // In NANP the full national number is 10 digits and carries the area code itself (876… for Jamaica).
         if (home.nanp && rest.length == 10) return "+1$rest"
         return "+" + home.code + rest
     }
 
-    /** Запис за списък от това, което е въвел потребителят: номер или префикс със `*` накрая. null, ако няма номер. */
+    /** A list entry from what the user typed: a number or a prefix ending in `*`. null if there is no number. */
     fun listPattern(input: String, home: Country): String? {
         val t = input.trim()
         val prefix = t.endsWith("*")
@@ -269,7 +269,7 @@ object NumberRules {
         return if (prefix) "$c*" else c
     }
 
-    /** -1 = не съвпада; дължина на префикса; Int.MAX_VALUE = точен номер. По-високото е по-конкретно. */
+    /** -1 = no match; the prefix length; Int.MAX_VALUE = exact number. Higher is more specific. */
     private fun matchScore(pattern: String, number: String): Int = when {
         pattern.endsWith("*") -> pattern.dropLast(1).let { if (number.startsWith(it)) it.length else -1 }
         pattern == number -> Int.MAX_VALUE
@@ -278,15 +278,15 @@ object NumberRules {
 
     private fun bestMatch(list: Set<String>, number: String): Int = list.maxOfOrNull { matchScore(it, number) } ?: -1
 
-    /** Най-много толкова цифри има къс номер (112, 1xx, 116 000). */
+    /** The most digits a short number has (112, 1xx, 116 000). */
     private const val SHORT_MAX = 6
 
-    /** В държави с такива кратки номера ([SMALL_NUMBERING]) къс е само номер до толкова цифри (112, 999). */
+    /** In countries with such short numbers ([SMALL_NUMBERING]) only a number up to this many digits is short (112, 999). */
     private const val EMERGENCY_MAX = 3
 
     /**
-     * Държави, в които и обикновените номера са до [SHORT_MAX] цифри (Фолкланди 5, Ниуе 4,
-     * Андора 6…). Там дължината не отличава служебен номер от абонат.
+     * Countries where even ordinary numbers have up to [SHORT_MAX] digits (Falklands 5, Niue 4,
+     * Andorra 6…). There the length does not tell a service number from a subscriber.
      */
     private val SMALL_NUMBERING = setOf(
         "AD", "CK", "FK", "FO", "GL", "KI", "NC", "NF", "NU", "PM",
@@ -294,8 +294,8 @@ object NumberRules {
     )
 
     /**
-     * Къс номер: без код на държава и до [SHORT_MAX] цифри (112, 150, 1888), а в държавите от
-     * [SMALL_NUMBERING] до [EMERGENCY_MAX] цифри.
+     * A short number: no country code and up to [SHORT_MAX] digits (112, 150, 1888), and in the
+     * [SMALL_NUMBERING] countries up to [EMERGENCY_MAX] digits.
      */
     fun isShort(raw: String?, home: Country): Boolean {
         val n = normalize(raw)
@@ -304,10 +304,10 @@ object NumberRules {
     }
 
     /**
-     * Контактите трябва да се проверят преди отговора само ако от тях зависи решението: при
-     * "Само контакти" (или график "белият списък и контактите") за всеки номер, който не е скрит,
-     * къс или решен от списъците, а иначе само за чужди номера. При график "само белият списък"
-     * контактите не помагат: всеки такъв номер се блокира.
+     * Contacts need checking before responding only if the decision depends on them: with
+     * "Only contacts" (or a "whitelist and contacts" schedule) for every number that is not hidden,
+     * short or decided by the lists, and otherwise only for foreign numbers. With a "whitelist only"
+     * schedule contacts do not help: every such number is blocked.
      */
     fun needsContactCheck(
         raw: String?,
@@ -326,9 +326,9 @@ object NumberRules {
     }
 
     /**
-     * Решението по белия и черния списък или null, ако номерът не е в тях. Ако съвпада и с двата,
-     * печели по-конкретният запис (точен номер пред префикс, по-дълъг префикс пред по-къс); при
-     * равенство печели белият.
+     * The decision from the whitelist and blacklist, or null if the number is in neither. If it matches both,
+     * the more specific entry wins (exact number over prefix, longer prefix over shorter); on a tie
+     * the whitelist wins.
      */
     private fun listVerdict(raw: String?, origin: Origin, settings: Settings, lists: NumberLists): Verdict? {
         val number = canonical(raw, settings.home)
@@ -340,8 +340,8 @@ object NumberRules {
     }
 
     /**
-     * Записът от [list], който съвпада с номера: най-конкретният, както при решението. null, ако няма.
-     * По него се показва бележката до блокираното обаждане и до резултата от "Провери номер".
+     * The entry from [list] that matches the number: the most specific one, as in the decision. null if none.
+     * It determines the note shown next to a blocked call and next to the "Check a number" result.
      */
     fun matchingPattern(raw: String?, home: Country, list: Set<String>): String? {
         val number = canonical(raw, home)
@@ -350,10 +350,10 @@ object NumberRules {
     }
 
     /**
-     * Бележката на записа, заради който е взето решението ([Reason.WHITELIST] или [Reason.BLACKLIST]),
-     * или null. [pattern] е записът, запазен при блокирането ([Store.Entry.pattern]): бележката е
-     * негова, докато е в същия списък. Без него (записи отпреди бележките, "Провери номер") се търси
-     * записът, който съвпада сега.
+     * The note of the entry that made the decision ([Reason.WHITELIST] or [Reason.BLACKLIST]),
+     * or null. [pattern] is the entry saved when blocking ([Store.Entry.pattern]): the note is its
+     * note while it stays in the same list. Without it (entries from before notes, "Check a number") the
+     * entry that matches now is looked up.
      */
     fun listNote(raw: String?, reason: Reason, home: Country, lists: NumberLists, pattern: String = ""): String? {
         val list = when (reason) {
@@ -365,7 +365,7 @@ object NumberRules {
         return lists.noteOf(entry)
     }
 
-    /** Номерът е в белия или черния списък, като точен номер или по префикс. */
+    /** The number is in the whitelist or blacklist, as an exact number or by prefix. */
     fun isListed(raw: String?, home: Country, lists: NumberLists, now: Long = System.currentTimeMillis()): Boolean {
         val number = canonical(raw, home)
         val active = lists.active(now)
@@ -373,10 +373,10 @@ object NumberRules {
     }
 
     /**
-     * Пуснатото обаждане влиза в "Последни обаждания", ако е решено от правилото за държавата, като
-     * контакт или от паузата: оттам номерът се блокира с едно натискане. Номерата от списъците вече са решени,
-     * скритият номер не може да се блокира, а късите (112) не бива. По време на пауза номер от черния
-     * списък също минава, но не влиза: иначе би изместил непознатите номера от файла.
+     * An allowed call goes into "Recent calls" if it was decided by the country rule, as a contact
+     * or by the pause: from there the number can be blocked with one tap. Numbers from the lists are already
+     * decided, a hidden number cannot be blocked, and short ones (112) must not be. During a pause a number
+     * from the blacklist also gets through, but is not added: otherwise it would push unknown numbers out of the file.
      */
     fun isRecentCall(
         raw: String?,
@@ -394,9 +394,9 @@ object NumberRules {
     private val RECENT_REASONS = setOf(Reason.HOME, Reason.LOCAL, Reason.FOREIGN_CONTACT, Reason.FILTER_OFF, Reason.PAUSED)
 
     /**
-     * Известие "Обаждане от Австрия" за пуснато обаждане от чужд номер, който не е в контактите.
-     * За номера от своята държава и за контакти няма: там телефонът показва достатъчно сам.
-     * С `isContact = false` казва дали изобщо има смисъл да се търси в контактите заради известието.
+     * A "Call from Austria" notification for an allowed call from a foreign number not in the contacts.
+     * None for numbers from the home country or for contacts: there the phone shows enough itself.
+     * With `isContact = false` it tells whether a contacts lookup for the notification makes sense at all.
      */
     fun callerNotice(raw: String?, isContact: Boolean, verdict: Verdict, settings: Settings): CallerNotice? {
         if (!settings.showCountry || !verdict.allow || verdict.origin != Origin.FOREIGN || isContact) return null
@@ -405,15 +405,15 @@ object NumberRules {
     }
 
     /**
-     * Ред на проверките: пауза -> скрит номер -> бял/черен списък -> график -> само контакти ->
-     * държава -> чужди контакти -> график "заглуши всички".
-     * Паузата пуска всичко, и черния списък, и скритите номера; номер от белия списък пак е WHITELIST.
-     * [Settings.enabled] изключва само блокирането на чужди номера: списъците, правилото за скрити
-     * номера и "Само контакти" работят винаги, за да може приложението да се ползва и без филтъра по държава.
-     * [contactsReadable] = false (няма достъп до контактите) спира "Само контакти" и графика "белият
-     * списък и контактите": по-добре да звънне непознат, отколкото да се блокира всеки контакт.
-     * Графиците ([Settings.schedule]) само добавят ограничения, а късите номера (112) звънят и тогава.
-     * Временните записи в списъците, изтекли към [now], не се броят.
+     * Order of checks: pause -> hidden number -> whitelist/blacklist -> schedule -> only contacts ->
+     * country -> foreign contacts -> "silence all" schedule.
+     * The pause lets everything through, the blacklist and hidden numbers too; a whitelisted number is still WHITELIST.
+     * [Settings.enabled] turns off only the blocking of foreign numbers: the lists, the hidden number rule
+     * and "Only contacts" always work, so the app can also be used without the country filter.
+     * [contactsReadable] = false (no contacts access) disables "Only contacts" and the "whitelist and
+     * contacts" schedule: better to let a stranger ring than to block every contact.
+     * Schedules ([Settings.schedule]) only add restrictions, and short numbers (112) ring even then.
+     * Temporary list entries that have expired by [now] do not count.
      */
     fun decide(
         raw: String?,
@@ -427,11 +427,11 @@ object NumberRules {
         val lists = lists.active(now)
         val origin = origin(raw, settings.home)
         if (settings.paused) {
-            // Белият списък пуска и без пауза: причината остава, за да пише "в списъка" в известието.
+            // The whitelist lets it through even without a pause: the reason stays so the notification says "in the list".
             return listVerdict(raw, origin, settings, lists)?.takeIf { it.allow } ?: Verdict(true, origin, Reason.PAUSED)
         }
         val verdict = rules(raw, origin, isContact, settings, lists, contactsReadable)
-        // "Заглуши всички" не блокира повече: заглушава това, което иначе би звъннало.
+        // "Silence all" does not block more: it silences what would otherwise ring.
         val silenceAll = ScheduleMode.SILENCE_ALL in settings.schedule
         return if (verdict.allow && silenceAll && !isShort(raw, settings.home)) {
             Verdict(false, origin, Reason.SCHEDULE_SILENCED)
@@ -452,8 +452,8 @@ object NumberRules {
         if (origin == Origin.HIDDEN) {
             return when {
                 !settings.allowHidden -> Verdict(false, origin, Reason.HIDDEN)
-                // Скритият номер не е нито в белия списък, нито в контактите. Без достъп до контактите
-                // графикът "белият списък и контактите" не блокира никого, и скритите номера също.
+                // A hidden number is neither in the whitelist nor in the contacts. Without contacts access
+                // the "whitelist and contacts" schedule blocks nobody, hidden numbers included.
                 filter == ScheduleMode.ALLOWED_LIST ||
                     (filter == ScheduleMode.LIST_AND_CONTACTS && contactsReadable) -> Verdict(false, origin, Reason.SCHEDULE)
                 else -> Verdict(true, origin, Reason.HIDDEN_ALLOWED)

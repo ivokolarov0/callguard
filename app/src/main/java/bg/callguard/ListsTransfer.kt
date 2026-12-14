@@ -10,9 +10,9 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
 /**
- * "Изнеси списъците" и "Внеси списъци" под списъците в "Начало". Файлът се избира от системния
- * диалог (Storage Access Framework): не трябват разрешения, а потребителят решава къде да е
- * (Изтегляния, Google Drive, USB). Форматът е в [ListsFile].
+ * "Export lists" and "Import lists" below the lists in "Home". The file is picked in the system
+ * dialog (Storage Access Framework): no permissions are needed, and the user decides where it goes
+ * (Downloads, Google Drive, USB). The format is in [ListsFile].
  */
 class ListsTransfer(private val a: MainActivity) {
 
@@ -23,7 +23,7 @@ class ListsTransfer(private val a: MainActivity) {
         a.findViewById<View>(R.id.importLists).setOnClickListener { importLists() }
     }
 
-    /** Резултатът от системния диалог; false, ако [requestCode] не е от тук. */
+    /** The result from the system dialog; false if [requestCode] is not from here. */
     fun onActivityResult(requestCode: Int, uri: Uri?): Boolean {
         when (requestCode) {
             REQ_EXPORT -> uri?.let { writeLists(it) }
@@ -47,7 +47,7 @@ class ListsTransfer(private val a: MainActivity) {
     }
 
     private fun importLists() {
-        // Не само text/plain: Drive и някои файлови мениджъри дават на .txt файла друг тип.
+        // Not just text/plain: Drive and some file managers give a .txt file a different type.
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("*/*")
@@ -68,19 +68,19 @@ class ListsTransfer(private val a: MainActivity) {
         val resolver = a.contentResolver
         a.load({
             val lists = store.lists()
-            // ACTION_CREATE_DOCUMENT току-що е създал нов празен файл, затова стига "w": "wt" не се
-            // поддържа от всеки доставчик (някои облачни и файлови мениджъри).
+            // ACTION_CREATE_DOCUMENT has just created a new empty file, so "w" is enough: "wt" is not
+            // supported by every provider (some cloud providers and file managers).
             val ok = try {
                 resolver.openOutputStream(uri, "w")?.use { it.write(ListsFile.serialize(lists).toByteArray()) } != null
             } catch (e: Exception) {
                 false
             }
-            // Да не остане празен файл, който изглежда като изнесени списъци.
+            // So no empty file is left behind that looks like exported lists.
             if (!ok) {
                 try {
                     DocumentsContract.deleteDocument(resolver, uri)
                 } catch (e: Exception) {
-                    // Доставчикът не позволява триене: файлът остава, но съобщението казва, че не е запазен.
+                    // The provider does not allow deleting: the file stays, but the message says it was not saved.
                 }
             }
             if (ok) lists.white.size + lists.black.size else null
@@ -91,7 +91,7 @@ class ListsTransfer(private val a: MainActivity) {
 
     private fun readLists(uri: Uri) {
         val home = a.home()
-        // Прочетеното или текстът на грешката.
+        // What was read, or the error text.
         a.load({
             try {
                 readText(uri)?.let { ListsFile.parse(it, home, System.currentTimeMillis()) to 0 }
@@ -113,7 +113,7 @@ class ListsTransfer(private val a: MainActivity) {
 
     private class FileTooBig : Exception()
 
-    /** Текстът на файла; [FileTooBig] над [MAX_IMPORT_BYTES], за да не се чете цял чужд файл в паметта. */
+    /** The file's text; [FileTooBig] above [MAX_IMPORT_BYTES], so an unrelated file is not read into memory whole. */
     private fun readText(uri: Uri): String? = a.contentResolver.openInputStream(uri)?.use { input ->
         val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
@@ -126,7 +126,7 @@ class ListsTransfer(private val a: MainActivity) {
         out.toString(Charsets.UTF_8.name())
     }
 
-    /** Добави към сегашните или замени: при замяна записите, които ги няма във файла, се махат. */
+    /** Add to the current ones or replace: replacing removes the entries that are not in the file. */
     private fun confirmImport(parsed: ListsFile.Parsed) {
         val message = buildString {
             append(a.resources.getQuantityString(R.plurals.lists_import_found, parsed.size, parsed.size))
@@ -144,7 +144,7 @@ class ListsTransfer(private val a: MainActivity) {
             .show()
     }
 
-    /** Замяната трие всичко, което го няма във файла, без връщане назад: питаме втори път, ако ще се трие нещо. */
+    /** Replacing deletes everything not in the file, with no undo: we ask a second time if anything will be deleted. */
     private fun confirmReplace(parsed: ListsFile.Parsed) {
         val removed = ListsFile.removed(store.lists(), parsed.lists)
         if (removed == 0) {
@@ -159,14 +159,14 @@ class ListsTransfer(private val a: MainActivity) {
             .show()
     }
 
-    /** Екранът се опреснява от слушателя на списъците, както при добавяне на ръка. */
+    /** The screen is refreshed by the lists listener, as when adding by hand. */
     private fun applyImport(parsed: ListsFile.Parsed, replace: Boolean) {
         val result = store.importLists(parsed.lists, replace)
         if (result == null) {
             toastTooMany()
             return
         }
-        // Иначе търсенето в списъците може да скрие внесените записи.
+        // Otherwise the list search could hide the imported entries.
         a.clearListSearch()
         a.toast(
             if (replace) a.resources.getQuantityString(R.plurals.lists_replaced, result.total, result.total, result.removed)
@@ -177,10 +177,10 @@ class ListsTransfer(private val a: MainActivity) {
     private fun toastTooMany() = a.toast(a.getString(R.string.lists_import_too_many, ListsFile.MAX_ENTRIES))
 
     companion object {
-        /** Кодовете на заявките в MainActivity: 1 е за ролята. */
+        /** The request codes in MainActivity: 1 is for the role. */
         private const val REQ_EXPORT = 5
         private const val REQ_IMPORT = 6
-        /** [ListsFile.MAX_ENTRIES] записа с бележки са под 100 KB; остава място за коментари. */
+        /** [ListsFile.MAX_ENTRIES] entries with notes are under 100 KB; that leaves room for comments. */
         private const val MAX_IMPORT_BYTES = 256 * 1024
     }
 }

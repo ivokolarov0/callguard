@@ -52,7 +52,7 @@ class NumberRulesTest {
         assertEquals(Origin.FOREIGN, NumberRules.origin("+442079460000", bg))
         assertFalse(allowed("+442079460000"))
         assertFalse(allowed("0049301234567"))
-        // +351 (Португалия) започва като +35, но не е България.
+        // +351 (Portugal) starts like +35, but is not Bulgaria.
         assertFalse(allowed("+351912345678"))
     }
 
@@ -67,13 +67,13 @@ class NumberRulesTest {
     @Test fun sharedCodesAreSplitByTheLongestCode() {
         val us = Settings(home = country("US"))
         assertTrue(allowed("+12025550123", s = us))
-        // Канада е в същата зона +1 без собствен код, затова е "у дома".
+        // Canada is in the same +1 zone without its own code, so it counts as "home".
         assertTrue(allowed("+14165550123", s = us))
-        // Ямайка (+1 876) е отделна държава, макар и в +1.
+        // Jamaica (+1 876) is a separate country, even though it is in +1.
         assertFalse(allowed("+18765550123", s = us))
         assertTrue(allowed("+18765550123", s = Settings(home = country("JM"))))
         assertFalse(allowed("+12025550123", s = Settings(home = country("JM"))))
-        // Казахстан (+7 7…) не е Русия (+7).
+        // Kazakhstan (+7 7…) is not Russia (+7).
         assertFalse(allowed("+77012345678", s = Settings(home = country("RU"))))
         assertTrue(allowed("+79161234567", s = Settings(home = country("RU"))))
     }
@@ -89,11 +89,11 @@ class NumberRulesTest {
     @Test fun nationalFormatUsesTheTrunkPrefix() {
         assertEquals("+442079460000", NumberRules.canonical("020 7946 0000", country("GB")))
         assertEquals("+4930123456", NumberRules.canonical("030 123456", country("DE")))
-        // Италия няма национален префикс: нулата е част от номера.
+        // Italy has no national prefix: the zero is part of the number.
         assertEquals("+390612345678", NumberRules.canonical("06 1234 5678", country("IT")))
         assertEquals("+79161234567", NumberRules.canonical("8 916 123-45-67", country("RU")))
         assertEquals("+3612345678", NumberRules.canonical("06 1 234 5678", country("HU")))
-        // NANP: 10 цифри, с или без водещата 1; 7 цифри получават областния код на държавата.
+        // NANP: 10 digits, with or without the leading 1; 7 digits get the country's area code.
         assertEquals("+12025550123", NumberRules.canonical("(202) 555-0123", country("US")))
         assertEquals("+12025550123", NumberRules.canonical("1 202 555 0123", country("US")))
         assertEquals("+18765550123", NumberRules.canonical("555-0123", country("JM")))
@@ -117,7 +117,7 @@ class NumberRulesTest {
         val off = Settings(enabled = false, allowHidden = false)
         assertTrue(allowed("+442079460000", s = off))
         assertEquals(Reason.FILTER_OFF, NumberRules.decide("+442079460000", false, off).reason)
-        // Правилото за скрити номера и списъците работят и без блокиране по държава.
+        // The hidden number rule and the lists also work without blocking by country.
         assertFalse(allowed(null, s = off))
         assertFalse(listed("+442079460000", black = setOf("+44*"), s = off))
         assertFalse(listed("+359888123456", black = setOf("+359888123456"), s = off))
@@ -168,7 +168,7 @@ class NumberRulesTest {
         assertFalse(listed("+442079460000", white = setOf("+44*"), black = setOf("+442079460000")))
         assertTrue(listed("+359888123456", white = setOf("+359888123456"), black = setOf("+359*")))
         assertTrue(listed("+359888123456", white = setOf("+359888*"), black = setOf("+359*")))
-        // При равенство печели белият.
+        // On a tie the whitelist wins.
         assertTrue(listed("+442079460000", white = setOf("+44*"), black = setOf("+44*")))
     }
 
@@ -182,7 +182,7 @@ class NumberRulesTest {
         assertTrue(NumberRules.needsContactCheck("+442079460000", defaults))
         assertFalse(NumberRules.needsContactCheck("+359888123456", defaults))
         assertFalse(NumberRules.needsContactCheck("+442079460000", Settings(allowContacts = false)))
-        // Номер, решен от списъците, не се търси в контактите.
+        // A number decided by the lists is not looked up in the contacts.
         assertFalse(NumberRules.needsContactCheck("+442079460000", defaults, NumberLists(white = setOf("+44*"))))
     }
 
@@ -209,10 +209,10 @@ class NumberRulesTest {
 
     @Test fun onlyContactsLetsTheCountryRuleDecideForContacts() {
         assertEquals(Reason.FOREIGN_CONTACT, onlyContactsVerdict("+442079460000", contact = true).reason)
-        // Чужд контакт без "Пускай чужди контакти" спира правилото за държавата.
+        // A foreign contact without "Allow foreign contacts" is stopped by the country rule.
         val noForeign = onlyContacts.copy(allowContacts = false)
         assertEquals(Reason.FOREIGN, onlyContactsVerdict("+442079460000", contact = true, s = noForeign).reason)
-        // Без блокиране по държава правилото работи само.
+        // Without blocking by country the rule works on its own.
         val off = onlyContacts.copy(enabled = false)
         assertEquals(Reason.NOT_CONTACT, onlyContactsVerdict("+442079460000", s = off).reason)
         assertEquals(Reason.FILTER_OFF, onlyContactsVerdict("+442079460000", contact = true, s = off).reason)
@@ -235,18 +235,18 @@ class NumberRulesTest {
         for (n in listOf("112", "150", "1888")) {
             assertEquals(n, Reason.LOCAL, onlyContactsVerdict(n).reason)
         }
-        // Където и абонатите имат до 6 цифри (Фолкландите: 5), къс е само спешният номер.
+        // Where even subscribers have up to 6 digits (the Falklands: 5), only the emergency number is short.
         val fk = onlyContacts.copy(home = country("FK"))
         assertFalse(NumberRules.isShort("21234", country("FK")))
         assertEquals(Reason.NOT_CONTACT, onlyContactsVerdict("21234", s = fk).reason)
         assertTrue(onlyContactsVerdict("999", s = fk).allow)
-        // Черният списък важи и за късите номера.
+        // The blacklist also applies to short numbers.
         assertFalse(onlyContactsVerdict("150", lists = NumberLists(black = setOf("+359150"))).allow)
     }
 
     @Test fun onlyContactsLetsCallsThroughWithoutContactsAccess() {
         assertEquals(Reason.HOME, onlyContactsVerdict("+359888123456", readable = false).reason)
-        // Правилото за държавата си работи както без "Пускай само контакти".
+        // The country rule works the same as without "Allow only contacts".
         assertEquals(Reason.FOREIGN, onlyContactsVerdict("+442079460000", readable = false).reason)
     }
 
@@ -282,7 +282,7 @@ class NumberRulesTest {
     }
 
     @Test fun countryNoticeDoesNotDelayTheVerdictWithAContactCheck() {
-        // Заради известието контактите се търсят след отговора, а не преди него.
+        // For the notification, contacts are looked up after the response, not before it.
         assertFalse(NumberRules.needsContactCheck("+43123456789", Settings(enabled = false, showCountry = true)))
     }
 
@@ -293,9 +293,9 @@ class NumberRulesTest {
         val on = Settings(enabled = false, showCountry = true)
         assertEquals(CallerNotice(country("AT"), allowedList = false), notice("+43 1 234 5678", s = on))
         assertEquals(CallerNotice(country("AT"), allowedList = false), notice("0043 1 234 5678", s = on))
-        // Блокиран е и никой не го вижда.
+        // It is blocked and nobody sees it.
         assertNull(notice("+43 1 234 5678", s = on.copy(enabled = true)))
-        // В белия списък: пуснат въпреки филтъра, и известието го казва.
+        // In the whitelist: allowed despite the filter, and the notification says so.
         val white = NumberLists(white = setOf("+43*"))
         assertEquals(CallerNotice(country("AT"), allowedList = true), notice("+4312345678", s = on.copy(enabled = true), lists = white))
     }
@@ -316,7 +316,7 @@ class NumberRulesTest {
         assertTrue(recent("0888123456"))
         assertTrue(recent("+447700900123", contact = true))
         assertTrue(recent("+447700900123", s = defaults.copy(enabled = false)))
-        // Блокираните са в своя лог, а списъците, скритите и късите номера не се блокират оттук.
+        // Blocked calls are in their own log, and list, hidden and short numbers are not blocked from here.
         assertFalse(recent("+447700900123"))
         assertFalse(recent("+359888123456", lists = NumberLists(white = setOf("+359888123456"))))
         assertFalse(recent(null))
@@ -333,8 +333,8 @@ class NumberRulesTest {
             assertEquals(Reason.PAUSED, v.reason)
             assertFalse(NumberRules.needsContactCheck(number, paused, lists))
         }
-        // Обажданията по време на паузата влизат в "Последни обаждания", за да се блокират оттам,
-        // но не и номерата, които вече са в списък.
+        // Calls during the pause go into "Recent calls" so they can be blocked from there,
+        // but not numbers that are already in a list.
         fun recent(number: String?) = NumberRules.isRecentCall(number, NumberRules.decide(number, false, paused, lists), bg, lists)
         assertTrue(recent("+12025550123"))
         assertFalse(recent("+447700900123"))
@@ -369,7 +369,7 @@ class NumberRulesTest {
             val v = NumberRules.decide(n, true, s, lists)
             assertFalse(n, v.allow)
             assertEquals(n, Reason.SCHEDULE, v.reason)
-            // Контактите не помагат: няма смисъл да се търси в тях.
+            // Contacts do not help: there is no point looking them up.
             assertFalse(n, NumberRules.needsContactCheck(n, s, lists))
         }
         assertEquals(Reason.WHITELIST, NumberRules.decide("+447700900123", false, s, lists).reason)
@@ -383,7 +383,7 @@ class NumberRulesTest {
         assertEquals(Reason.SCHEDULE, NumberRules.decide("+359888123456", false, s).reason)
         assertEquals(Reason.HOME, NumberRules.decide("+359888123456", true, s).reason)
         assertEquals(Reason.FOREIGN_CONTACT, NumberRules.decide("+442079460000", true, s).reason)
-        // Графикът само добавя ограничения: чужд контакт без "Пускай чужди контакти" пак се блокира.
+        // A schedule only adds restrictions: a foreign contact without "Allow foreign contacts" is still blocked.
         assertEquals(Reason.FOREIGN, NumberRules.decide("+442079460000", true, s.copy(allowContacts = false)).reason)
         assertEquals(Reason.BLACKLIST,
             NumberRules.decide("+359888123456", true, s, NumberLists(black = setOf("+359888123456"))).reason)
@@ -399,7 +399,7 @@ class NumberRulesTest {
         assertEquals(Reason.HOME, NumberRules.decide("+359888123456", false, s, contactsReadable = false).reason)
         assertEquals(Reason.FOREIGN, NumberRules.decide("+442079460000", false, s, contactsReadable = false).reason)
         assertEquals(Reason.HIDDEN_ALLOWED, NumberRules.decide(null, false, s, contactsReadable = false).reason)
-        // "Само белият списък" не зависи от контактите.
+        // "Whitelist only" does not depend on contacts.
         val strict = scheduled(ScheduleMode.ALLOWED_LIST)
         assertEquals(Reason.SCHEDULE, NumberRules.decide(null, false, strict, contactsReadable = false).reason)
     }
@@ -412,11 +412,11 @@ class NumberRulesTest {
             assertFalse(v.allow)
             assertEquals(Reason.SCHEDULE_SILENCED, v.reason)
         }
-        // Блокираните остават със своята причина (и с избраното действие), а 112 звъни.
+        // Blocked calls keep their reason (and the chosen action), and 112 rings.
         assertEquals(Reason.BLACKLIST, NumberRules.decide("+359888000000", false, s, lists).reason)
         assertEquals(Reason.FOREIGN, NumberRules.decide("+12025550123", false, s, lists).reason)
         assertTrue(NumberRules.decide("112", false, s, lists).allow)
-        // Заглушеното обаждане не е пуснато: не влиза в "Последни обаждания" и няма известие за държавата.
+        // A silenced call is not allowed: it does not go into "Recent calls" and gets no country notification.
         val v = NumberRules.decide("+359888123456", false, s, lists)
         assertFalse(NumberRules.isRecentCall("+359888123456", v, bg, lists))
     }

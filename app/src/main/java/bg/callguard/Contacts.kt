@@ -12,14 +12,14 @@ object Contacts {
     fun canRead(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
-    /** Дали номерът е в контактите. false и при грешка: за известието за държавата това стига. */
+    /** Whether the number is in the contacts. Also false on error: good enough for the country notification. */
     fun contains(context: Context, number: String): Boolean = lookup(context, number) == true
 
     /**
-     * Търси номера през PhoneLookup, който сравнява номерата гъвкаво (+44… и 0044… съвпадат).
-     * ENTERPRISE_CONTENT_FILTER_URI търси и в контактите от служебния профил.
-     * null = търсенето не е успяло (няма достъп или доставчикът е хвърлил грешка): тогава никой
-     * не бива да се блокира заради "Пускай само контакти".
+     * Looks the number up through PhoneLookup, which compares numbers loosely (+44… and 0044… match).
+     * ENTERPRISE_CONTENT_FILTER_URI also searches the work profile's contacts.
+     * null = the lookup failed (no permission or the provider threw): then nobody should be
+     * blocked because of "Allow only contacts".
      */
     fun lookup(context: Context, number: String): Boolean? {
         if (number.isBlank()) return false

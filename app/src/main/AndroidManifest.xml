@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- По желание: за да пуска чужди номера, които са в контактите. -->
+    <!-- Optional: to allow foreign numbers that are in the contacts. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- По желание (Android 13+): за известието с държавата на обаждащия се и за блокираните обаждания. -->
+    <!-- Optional (Android 13+): for the caller's country notification and for blocked calls. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- За да насрочи наново дневното обобщение след рестарт. -->
+    <!-- To reschedule the daily summary after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -22,7 +22,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Задържане на плочката в бързите настройки отваря приложението. -->
+            <!-- Long-pressing the quick settings tile opens the app. -->
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
             </intent-filter>

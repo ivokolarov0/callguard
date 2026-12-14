@@ -13,10 +13,10 @@ import android.widget.RemoteViews
 import java.util.concurrent.Executors
 
 /**
- * Уиджетът на началния екран: дали защитата е включена, колко обаждания са блокирани днес и бутон
- * за пауза за час или за включване отново. Опреснява се при всяка смяна ([update]), а в полунощ, в
- * края на паузата и поне веднъж на час с аларма, която не буди телефона: уиджетът се вижда чак
- * когато екранът светне.
+ * The home screen widget: whether protection is on, how many calls were blocked today, and a button
+ * to pause for an hour or turn it back on. It refreshes on every change ([update]), and at midnight, at
+ * the end of a pause and at least once an hour via an alarm that does not wake the phone: the widget is
+ * only seen once the screen turns on.
  */
 class ProtectionWidget : AppWidgetProvider() {
 
@@ -31,12 +31,12 @@ class ProtectionWidget : AppWidgetProvider() {
     }
 
     /**
-     * Бутонът и алармата. Отделно от [ProtectionWidget], което е exported заради системата: иначе
-     * всяко приложение би могло да спре защитата.
+     * The button and the alarm. Separate from [ProtectionWidget], which is exported for the system:
+     * otherwise any app could pause protection.
      *
-     * Бутонът носи действието, което показва, а не "превключи": уиджетът може да е остарял (алармата
-     * за края на паузата закъснява), и тогава "Включи" не бива да пуска нова пауза. Без ролята
-     * паузата няма смисъл: само опресняваме, за да се види "Настрой".
+     * The button carries the action it shows, not "toggle": the widget may be stale (the alarm for the
+     * end of the pause runs late), and then "Turn on" must not start a new pause. Without the role a
+     * pause makes no sense: we only refresh, so "Set up" shows.
      */
     class ActionReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -58,10 +58,10 @@ class ProtectionWidget : AppWidgetProvider() {
         private const val ACTION_REFRESH = "bg.callguard.WIDGET_REFRESH"
         private const val ROLE_CHECK_MS = 60 * 60 * 1000L
 
-        /** Една нишка: опресняванията вървят по ред и последното показва последното състояние. */
+        /** One thread: refreshes run in order and the last one shows the latest state. */
         private val io = Executors.newSingleThreadExecutor()
 
-        /** Статистиката се чете от файл, затова във фонова нишка. Без добавени уиджети не прави нищо. */
+        /** The statistics are read from a file, so on a background thread. Does nothing if no widgets are added. */
         fun update(context: Context) {
             val app = context.applicationContext
             io.execute {
@@ -73,7 +73,7 @@ class ProtectionWidget : AppWidgetProvider() {
             }
         }
 
-        /** [done] се изпълнява след вече поисканите опреснявания: за goAsync() на приемниците. */
+        /** [done] runs after the refreshes already requested: for the receivers' goAsync(). */
         fun whenDone(done: () -> Unit) = io.execute(done)
 
         private fun render(context: Context) {
@@ -135,7 +135,7 @@ class ProtectionWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             views.setOnClickPendingIntent(android.R.id.background, open)
-            // Без ролята паузата няма смисъл: бутонът отваря приложението, където се настройва.
+            // Without the role a pause makes no sense: the button opens the app, where it is set up.
             views.setOnClickPendingIntent(
                 R.id.widgetButton,
                 when {
@@ -146,16 +146,16 @@ class ProtectionWidget : AppWidgetProvider() {
             )
             manager.updateAppWidget(ids, views)
 
-            // Броят "днес" започва отначало в полунощ, а паузата свършва сама: тогава уиджетът се опреснява.
-            // И поне веднъж на час: ролята може да се отнеме от настройките (друго приложение за спам),
-            // а за това системата не съобщава. Алармата не буди телефона, затова не харчи батерия.
+            // The "today" count starts over at midnight, and a pause ends by itself: the widget refreshes then.
+            // And at least once an hour: the role can be taken away in settings (another spam app),
+            // and the system does not report that. The alarm does not wake the phone, so it costs no battery.
             val now = System.currentTimeMillis()
             var next = minOf(Notifier.nextTime(0, now), now + ROLE_CHECK_MS)
             if (until in (now + 1) until Protection.FOREVER) next = minOf(next, until)
             alarms?.set(AlarmManager.RTC, next, refreshIntent(context))
         }
 
-        /** Различните action-и правят PendingIntent-ите различни. */
+        /** Different actions make the PendingIntents distinct. */
         private fun actionIntent(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
             context,
             0,

@@ -20,19 +20,19 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** "Твоите списъци" в раздел "Начало": белият и черният списък, добавяне, търсене и бележки. */
+/** "Your lists" in the "Home" tab: the whitelist and blacklist, adding, search and notes. */
 class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
 
     private val store = a.store
     private val listInput: EditText = a.findViewById(R.id.listInput)
     private val listNote: EditText = a.findViewById(R.id.listNote)
     private val listSearch: EditText = a.findViewById(R.id.listSearch)
-    /** true, докато търсенето се сменя от кода ([setSearch]): тогава слушателят му не опреснява списъците. */
+    /** true while code changes the search ([setSearch]): its listener then does not refresh the lists. */
     private var searchQuiet = false
     private val listDuration: Button = a.findViewById(R.id.listDuration)
     private val addAllow: Button = a.findViewById(R.id.addAllow)
     private val addBlock: Button = a.findViewById(R.id.addBlock)
-    /** Избраният ред от [DURATIONS] за новия запис в списъците; [DURATION_DATE] = до [durationDate]. */
+    /** The selected row of [DURATIONS] for a new list entry; [DURATION_DATE] = until [durationDate]. */
     private var durationChoice = (savedInstanceState?.getInt(STATE_DURATION) ?: 0).coerceIn(0, DURATION_DATE)
     private var durationDate: LocalDate? = savedInstanceState?.getLong(STATE_DURATION_DATE, Long.MIN_VALUE)
         ?.takeIf { it != Long.MIN_VALUE }?.let { LocalDate.ofEpochDay(it) }
@@ -71,16 +71,16 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         if (!addWithDuration(white, pattern)) return
         listInput.text.clear()
         listNote.text.clear()
-        // Изборът е за въведения номер: следващият временен запис се прави нарочно, а не защото
-        // изборът е останал от предишния.
+        // The choice is for the number typed in: the next temporary entry is made on purpose, not because
+        // the choice was left over from the previous one.
         durationChoice = 0
         durationDate = null
         showDuration()
     }
 
     /**
-     * Добавя записа за избраното време ([durationChoice]) с бележката от полето. Празното поле не трие
-     * бележката на номер, който вече е в списък. false, ако избраната дата вече е минала.
+     * Adds the entry for the chosen time ([durationChoice]) with the note from the field. An empty field does
+     * not delete the note of a number already in a list. false if the chosen date has already passed.
      */
     private fun addWithDuration(white: Boolean, pattern: String): Boolean {
         val now = System.currentTimeMillis()
@@ -93,7 +93,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         return true
     }
 
-    /** Краят на нов запис според избора: 0 = завинаги, а "До дата…" важи до края на този ден. */
+    /** The end of a new entry per the choice: 0 = forever, and "Until date…" lasts until the end of that day. */
     private fun newEntryUntil(now: Long): Long {
         if (durationChoice == DURATION_DATE) {
             val date = durationDate ?: return 0
@@ -103,7 +103,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         return if (ms == 0L) 0 else now + ms
     }
 
-    /** "Завинаги", "1 час" или "До 14 дек 2026": избраното време за нов запис. */
+    /** "Forever", "1 hour" or "Until 14 Dec 2026": the chosen time for a new entry. */
     private fun durationLabel(): String = if (durationChoice == DURATION_DATE) {
         val locale = a.appLocale()
         val date = durationDate?.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMyyyy"), locale))
@@ -112,7 +112,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         a.getString(DURATIONS[durationChoice].first)
     }
 
-    /** Бутонът "Да остане в списъка: …" и текстът на бутоните за добавяне ("Винаги…" само за завинаги). */
+    /** The "Keep in the list: …" button and the text of the add buttons ("Always…" only for forever). */
     private fun showDuration() {
         listDuration.text = a.getString(R.string.list_duration, durationLabel())
         val forever = durationChoice == 0
@@ -138,7 +138,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
             .show()
     }
 
-    /** Датата, до чийто край да важи записът. Отказът оставя досегашния избор. */
+    /** The date until whose end the entry applies. Cancelling keeps the previous choice. */
     private fun pickDurationDate() {
         val today = LocalDate.now()
         val initial = durationDate ?: today.plusDays(1)
@@ -158,19 +158,19 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         }
     }
 
-    /** Цяла държава като префикс (+44*): избор от списъка, после в кой списък да отиде. */
+    /** A whole country as a prefix (+44*): pick from the list, then which list it goes into. */
     private fun addCountry() {
         CountryPicker.show(a, R.string.add_country_title) { country ->
             val pattern = "+${country.code}*"
-            // Държавата получава избраното време, без да го нулира: то е за въведения номер. Затова
-            // диалогът казва колко ще остане записът.
+            // The country gets the chosen time without resetting it: that is for the number typed in. So
+            // the dialog says how long the entry will stay.
             val forever = durationChoice == 0
             var message = a.getString(R.string.add_country_text, pattern)
             if (!forever) message += "\n\n" + a.getString(R.string.list_duration, durationLabel())
             AlertDialog.Builder(a)
                 .setTitle(a.countryLabel(country))
                 .setMessage(message)
-                // Бележката от полето отива и на държавата, иначе би останала за следващия запис.
+                // The note from the field goes to the country too, otherwise it would be left for the next entry.
                 .setPositiveButton(if (forever) R.string.add_block else R.string.add_block_temp) { _, _ ->
                     if (addWithDuration(white = false, pattern)) listNote.text.clear()
                 }
@@ -183,15 +183,15 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
     }
 
     /**
-     * Списъците без изтеклите записи (store.lists() ги трие). Следващото опресняване е, когато се смени
-     * някой текст "Остават…" или изтече запис; то отменя и искането на слушателя заради триенето.
+     * The lists without expired entries (store.lists() deletes them). The next refresh is when some
+     * "… left" text changes or an entry expires; it also cancels the listener's request caused by the deletion.
      */
     fun refresh() {
         val now = System.currentTimeMillis()
         val lists = store.lists(now)
         allowedTitle.text = a.getString(R.string.list_allowed, lists.white.size)
         blockedTitle.text = a.getString(R.string.list_blocked, lists.black.size)
-        // Търсенето се появява, щом списъците станат дълги. Ако се скрие (след триене), не бива да филтрира.
+        // Search appears once the lists get long. If it is hidden (after deleting), it must not filter.
         val searchable = lists.white.size + lists.black.size >= SEARCH_FROM
         if (!searchable && listSearch.text.isNotEmpty()) setSearch("")
         listSearch.visibility = if (searchable) View.VISIBLE else View.GONE
@@ -205,12 +205,12 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         a.scheduleListsRefresh(lists.nextTimeLeftChange(now)?.let { (it - now).coerceAtLeast(1) })
     }
 
-    /** После добавяне: иначе новият запис може да не мине през търсенето и да не се види. */
+    /** After adding: otherwise the new entry might not match the search and not be visible. */
     fun clearSearch() {
         if (listSearch.text.isNotEmpty()) setSearch("")
     }
 
-    /** Сменя търсенето, без слушателят му да опресни списъците сам: това го прави този, който го вика. */
+    /** Changes the search without its listener refreshing the lists itself: the caller does that. */
     private fun setSearch(text: String) {
         searchQuiet = true
         try {
@@ -251,7 +251,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
             val row = a.layoutInflater.inflate(R.layout.item_list_entry, box, false)
             row.findViewById<View>(R.id.dot).setBackgroundResource(if (white) R.drawable.dot_allow else R.drawable.dot_block)
             row.findViewById<TextView>(R.id.number).text = pattern
-            // "Зъболекар · 🇧🇬 България": бележката първа, защото по нея се разпознава номерът.
+            // "Dentist · 🇧🇬 Bulgaria": the note first, because that is how the number is recognized.
             val note = lists.noteOf(pattern)
             val country = Countries.forNumber(pattern.removeSuffix("*"), preferred = home)
                 ?.let { "${Countries.flag(it.iso)} ${a.countryName(it)}" }
@@ -263,7 +263,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
                 }
             }
             row.setOnClickListener { editNote(pattern, note.orEmpty()) }
-            // TalkBack казва "Промени бележката за …" вместо общото "докоснете два пъти, за да активирате".
+            // TalkBack says "Change the note for …" instead of the generic "double-tap to activate".
             val editLabel = a.getString(R.string.list_note_edit_desc, pattern)
             row.accessibilityDelegate = object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -285,7 +285,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         }
     }
 
-    /** Диалог за бележката на записа. Празна бележка я маха. */
+    /** A dialog for the entry's note. An empty note removes it. */
     private fun editNote(pattern: String, note: String) {
         val input = EditText(a).apply {
             setText(note)
@@ -303,10 +303,10 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
             .setTitle(a.getString(R.string.list_note_title, pattern))
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->
-                // Записът може да е преместен в другия списък или махнат, докато диалогът е бил отворен.
-                // Екранът се опреснява от слушателя на списъците в MainActivity.
+                // The entry may have been moved to the other list or removed while the dialog was open.
+                // The screen is refreshed by the lists listener in MainActivity.
                 if (store.setNote(pattern, input.text.toString())) {
-                    // Бележката се вижда и в отговора на "Провери номер" (в "Настройки").
+                    // The note also shows in the "Check a number" answer (in "Settings").
                     a.hideCheckResult()
                 } else {
                     a.toast(a.getString(R.string.list_note_gone, pattern))
@@ -314,7 +314,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
             }
             .setNegativeButton(R.string.cancel, null)
             .create()
-        // Клавиатурата да се отвори веднага: диалогът е само за това поле.
+        // Open the keyboard right away: the dialog is only for this field.
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()
         input.requestFocus()
@@ -324,21 +324,21 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
         AlertDialog.Builder(a)
             .setTitle(a.getString(R.string.list_remove_title, pattern))
             .setMessage(if (white) R.string.list_remove_allow_text else R.string.list_remove_block_text)
-            // Екранът се опреснява от слушателя на списъците в MainActivity.
+            // The screen is refreshed by the lists listener in MainActivity.
             .setPositiveButton(R.string.remove) { _, _ -> store.removeFromList(white, pattern) }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
     private companion object {
-        /** От толкова записа в двата списъка заедно над тях се появява търсене. */
+        /** From this many entries in both lists together, a search appears above them. */
         const val SEARCH_FROM = 8
         const val STATE_DURATION = "list_duration"
         const val STATE_DURATION_DATE = "list_duration_date"
         const val HOUR_MS = 60 * 60 * 1000L
         const val DAY_MS = 24 * HOUR_MS
 
-        /** Изборът "За колко време" за нов запис: текст и продължителност (0 = завинаги). */
+        /** The "For how long" choice for a new entry: text and duration (0 = forever). */
         val DURATIONS = listOf(
             R.string.duration_forever to 0L,
             R.string.duration_hour to HOUR_MS,
@@ -347,7 +347,7 @@ class ListsSection(private val a: MainActivity, savedInstanceState: Bundle?) {
             R.string.duration_month to 30 * DAY_MS,
         )
 
-        /** Редът "До дата…" след [DURATIONS]. */
+        /** The "Until date…" row after [DURATIONS]. */
         val DURATION_DATE = DURATIONS.size
     }
 }

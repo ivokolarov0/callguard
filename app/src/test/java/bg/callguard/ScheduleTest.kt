@@ -24,7 +24,7 @@ class ScheduleTest {
 
     private fun minutes(hhmm: String): Int = hhmm.substringBefore(':').toInt() * 60 + hhmm.substringAfter(':').toInt()
 
-    /** 2026-12-14 е понеделник. */
+    /** 2026-12-14 is a Monday. */
     private fun at(day: DayOfWeek, hhmm: String): LocalDateTime =
         LocalDateTime.of(2026, 12, 14 + (day.value - 1), minutes(hhmm) / 60, minutes(hhmm) % 60)
 
@@ -33,7 +33,7 @@ class ScheduleTest {
         assertFalse(s.isActive(at(MONDAY, "08:59")))
         assertTrue(s.isActive(at(MONDAY, "09:00")))
         assertTrue(s.isActive(at(MONDAY, "17:29")))
-        // Краят не влиза в прозореца.
+        // The end is not part of the window.
         assertFalse(s.isActive(at(MONDAY, "17:30")))
     }
 
@@ -42,12 +42,12 @@ class ScheduleTest {
         assertFalse(s.isActive(at(FRIDAY, "21:59")))
         assertTrue(s.isActive(at(FRIDAY, "22:00")))
         assertTrue(s.isActive(at(FRIDAY, "23:59")))
-        // Петък вечер продължава в събота сутрин, макар че събота не е избрана.
+        // Friday night continues into Saturday morning, even though Saturday is not selected.
         assertTrue(s.isActive(at(SATURDAY, "00:00")))
         assertTrue(s.isActive(at(SATURDAY, "06:59")))
         assertFalse(s.isActive(at(SATURDAY, "07:00")))
         assertFalse(s.isActive(at(SATURDAY, "22:30")))
-        // Петък сутрин е краят на четвъртък вечер, а четвъртък не е избран.
+        // Friday morning is the end of Thursday night, and Thursday is not selected.
         assertFalse(s.isActive(at(FRIDAY, "03:00")))
     }
 
@@ -70,11 +70,11 @@ class ScheduleTest {
     @Test fun daylightSavingSwitchKeepsTheWallClock() {
         val s = schedule("22:00", "07:00")
         val sofia = ZoneId.of("Europe/Sofia")
-        // 29 март 2026: 03:00 става 04:00. 05:30 местно време е още в прозореца, 07:30 вече не.
+        // 29 March 2026: 03:00 becomes 04:00. 05:30 local time is still in the window, 07:30 no longer.
         val spring = ZonedDateTime.of(2026, 3, 29, 1, 30, 0, 0, sofia)
         assertTrue(s.isActive(spring.plusHours(3).toLocalDateTime()))
         assertFalse(s.isActive(spring.plusHours(5).toLocalDateTime()))
-        // 25 октомври 2026: 04:00 става 03:00. Повтореният час е в прозореца и двата пъти.
+        // 25 October 2026: 04:00 becomes 03:00. The repeated hour is in the window both times.
         val autumn = ZonedDateTime.of(2026, 10, 25, 2, 30, 0, 0, sofia)
         assertEquals(3, autumn.plusHours(1).hour)
         assertEquals(3, autumn.plusHours(2).hour)
@@ -103,18 +103,18 @@ class ScheduleTest {
 
     @Test fun activeUntilIsTheRealEnd() {
         val mode = ScheduleMode.ALLOWED_LIST
-        // Обикновен прозорец над полунощ.
+        // An ordinary window across midnight.
         assertEquals(at(TUESDAY, "07:00"), Schedules.activeUntil(listOf(schedule("22:00", "07:00")), mode, at(MONDAY, "23:15")))
-        // Цял ден в събота и неделя: до понеделник 00:00, не до началния час.
+        // All day on Saturday and Sunday: until Monday 00:00, not until the start time.
         val weekend = schedule("22:00", "22:00", days = setOf(SATURDAY, SUNDAY))
         assertEquals(at(SUNDAY, "00:00").plusDays(1), Schedules.activeUntil(listOf(weekend), mode, at(SATURDAY, "10:00")))
-        // Графици един след друг се сливат.
+        // Back-to-back schedules merge.
         val chained = listOf(schedule("22:00", "07:00"), schedule("07:00", "09:00").copy(id = 2))
         assertEquals(at(TUESDAY, "09:00"), Schedules.activeUntil(chained, mode, at(MONDAY, "23:00")))
-        // Друг режим не удължава този.
+        // A different mode does not extend this one.
         val other = listOf(schedule("22:00", "07:00"), schedule("07:00", "09:00", mode = ScheduleMode.SILENCE_ALL).copy(id = 2))
         assertEquals(at(TUESDAY, "07:00"), Schedules.activeUntil(other, mode, at(MONDAY, "23:00")))
-        // Не свършва никога, или изобщо не е активен.
+        // Never ends, or is not active at all.
         assertNull(Schedules.activeUntil(listOf(schedule("00:00", "00:00")), mode, at(MONDAY, "12:00")))
         assertNull(Schedules.activeUntil(listOf(schedule("22:00", "07:00")), mode, at(MONDAY, "12:00")))
     }

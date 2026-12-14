@@ -13,7 +13,7 @@ import android.widget.TextView
 import java.text.Collator
 import java.util.Locale
 
-/** Диалог с всички държави и търсене по име (и на английски), ISO код или телефонен код. */
+/** A dialog with all countries and search by name (also in English), ISO code or calling code. */
 object CountryPicker {
 
     fun show(a: MainActivity, title: Int, selected: Country? = null, onPick: (Country) -> Unit) {

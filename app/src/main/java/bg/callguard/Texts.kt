@@ -6,7 +6,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Текстове, които трябват и на екрана, и в известията. Context-ът трябва да е на езика на приложението (Lang.wrap). */
+/** Texts needed both on screen and in notifications. The Context must be in the app's language (Lang.wrap). */
 object Texts {
 
     fun locale(context: Context): Locale = context.resources.configuration.locales[0]
@@ -20,11 +20,11 @@ object Texts {
             context.getString(reasonRes(r))
         }
 
-    /** Причината от лога, като код или (до версия 1.1) като български текст. */
+    /** The reason from the log, as a code or (up to version 1.1) as Bulgarian text. */
     fun logReason(context: Context, code: String, home: Country): String =
         Reason.of(code)?.let { reason(context, it, home) } ?: code
 
-    /** "+44* винаги ще звъни" или, за временен запис, "+44* ще звъни до 14 дек, 15:30". [until] = 0: постоянен. */
+    /** "+44* will always ring" or, for a temporary entry, "+44* will ring until 14 Dec, 15:30". [until] = 0: permanent. */
     fun addedToList(context: Context, white: Boolean, pattern: String, until: Long): String = when (until) {
         0L -> context.getString(if (white) R.string.list_added_allow else R.string.list_added_block, pattern)
         else -> context.getString(
@@ -34,13 +34,13 @@ object Texts {
         )
     }
 
-    /** "14 дек, 15:30" на езика на приложението. */
+    /** "14 Dec, 15:30" in the app's language. */
     fun dateTime(context: Context, time: Long): String {
         val locale = locale(context)
         return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "dMMMjmm"), locale).format(Date(time))
     }
 
-    /** До версия 1.1 скритият номер се пазеше като текста "скрит номер". */
+    /** Up to version 1.1 a hidden number was stored as the Bulgarian text for "hidden number". */
     fun isHidden(number: String): Boolean = number.isBlank() || number == LEGACY_HIDDEN
 
     private fun reasonRes(r: Reason): Int = when (r) {

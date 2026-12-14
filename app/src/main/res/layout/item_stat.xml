@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ред в статистиката: причина, държава или номер и колко пъти е блокиран. -->
+<!-- A row in the statistics: reason, country or number, and how many times it was blocked. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

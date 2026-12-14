@@ -26,7 +26,7 @@ import java.time.temporal.WeekFields
 import java.util.Calendar
 import java.util.Locale
 
-/** Раздел "Настройки": настройките, графиците и "Провери номер". Списъците са в "Начало" ([ListsSection]). */
+/** The "Settings" tab: the settings, schedules and "Check a number". The lists are in "Home" ([ListsSection]). */
 class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
 
     private val store = a.store
@@ -43,13 +43,13 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     private val blockActionValue: TextView = a.findViewById(R.id.blockActionValue)
     private val blockedNotifyHint: TextView = a.findViewById(R.id.blockedNotifyHint)
     private val schedulesBox: LinearLayout = a.findViewById(R.id.schedulesBox)
-    /** Активните режими при последната проверка; при смяна "Провери номер" вече не важи. */
+    /** The active modes at the last check; when they change, "Check a number" is stale. */
     private var shownModes: Set<ScheduleMode>? = null
     private val checkInput: EditText = a.findViewById(R.id.checkInput)
     private val checkResult: TextView = a.findViewById(R.id.checkResult)
-    // Диалогът за разрешението може да надживее екрана (завъртане, смяна на темата).
+    // The permission dialog can outlive the screen (rotation, theme change).
     private var contactsAskedAt = savedInstanceState?.getLong(STATE_CONTACTS_ASKED_AT) ?: 0L
-    /** Превключвателят, заради който е поискан достъпът до контактите; null = от бележката. */
+    /** The switch that triggered the contacts access request; null = from the hint. */
     private var contactsAskedBy: Switch? = savedInstanceState?.getInt(STATE_CONTACTS_ASKED_BY)?.let { id ->
         listOf(swContacts, swOnlyContacts).firstOrNull { it.id == id }
     }
@@ -57,7 +57,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     private var blockedNotifyAskedAt = 0L
 
     init {
-        // Стойностите се задават преди слушателите, за да не се запишат обратно при старт.
+        // Values are set before the listeners, so they are not written back on startup.
         val s = store.settings
         swEnabled.isChecked = s.enabled
         swContacts.isChecked = s.allowContacts
@@ -113,7 +113,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         refreshContactsHint()
         refreshNotifyHint()
         refreshNotify()
-        // Прекъсната заявка (напр. при пресъздаване на екрана) не е отказ: нищо не променяме.
+        // An interrupted request (e.g. when the screen is recreated) is not a refusal: change nothing.
         if (grantResults.isEmpty()) return
         when (requestCode) {
             REQ_CONTACTS -> onContactsResult()
@@ -122,7 +122,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         }
     }
 
-    // --- Настройки -------------------------------------------------------------------------
+    // --- Settings --------------------------------------------------------------------------
 
     private fun saveSettings() {
         store.settings = store.settings.copy(
@@ -149,7 +149,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         }
     }
 
-    /** Пита за контактите само когато потребителят включи превключвателя или натисне бележката. */
+    /** Asks for contacts only when the user turns on the switch or taps the hint. */
     private fun askContacts(by: Switch?) {
         if (Contacts.canRead(a)) return
         contactsAskedAt = SystemClock.elapsedRealtime()
@@ -159,26 +159,26 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
 
     private fun onContactsResult() {
         if (Contacts.canRead(a)) return
-        // След два отказа системата не показва диалога и връща отказ веднага. Тогава отваряме
-        // настройките на приложението, където достъпът се дава на ръка, а превключвателят остава
-        // включен с бележката под него. Ако потребителят е отказал сам в диалога, изключваме го:
-        // достъпът до контактите не е задължителен.
+        // After two refusals the system stops showing the dialog and refuses right away. Then we open
+        // the app's settings, where access is granted by hand, and the switch stays on with the hint
+        // below it. If the user refused in the dialog themselves, we turn it off:
+        // contacts access is not required.
         val dialogSkipped = SystemClock.elapsedRealtime() - contactsAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
             !a.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)
         if (dialogSkipped) {
             a.toast(a.getString(R.string.contacts_manual))
             a.tryStart(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", a.packageName, null)))
         } else {
-            // Изключваме само превключвателя, заради който е поискан достъпът (от бележката: този, за
-            // който е текстът ѝ). Известието за държавата има своя бележка и не се пипа.
+            // Turn off only the switch that requested access (from the hint: the one its text is
+            // about). The country notification has its own hint and is left alone.
             contactsAskedBy?.isChecked = false
         }
     }
 
     private fun refreshContactsHint() {
-        // Контактите трябват на "Само контакти", на графика "белият списък и контактите", на "Пускай
-        // чужди контакти" и на известието, за да не се показва за контакт. Най-важни са първите две:
-        // без достъп те не блокират нищо.
+        // Contacts are needed by "Only contacts", the "whitelist and contacts" schedule, "Allow
+        // foreign contacts" and the notification, so it is not shown for a contact. The first two matter
+        // most: without access they block nothing.
         val schedule = scheduleNeedsContacts()
         val needed = swOnlyContacts.isChecked || schedule || swContacts.isChecked || swShowCountry.isChecked
         contactsHint.visibility = if (needed && !Contacts.canRead(a)) View.VISIBLE else View.GONE
@@ -195,8 +195,8 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     private fun scheduleNeedsContacts(): Boolean = store.schedules.any { it.mode == ScheduleMode.LIST_AND_CONTACTS }
 
     /**
-     * Кой превключвател да се изключи при отказ от бележката за контактите; null = никой (графикът
-     * не е превключвател, а известието за държавата има своя бележка).
+     * Which switch to turn off on a refusal from the contacts hint; null = none (the schedule is not
+     * a switch, and the country notification has its own hint).
      */
     private fun hintSwitch(): Switch? = when {
         swOnlyContacts.isChecked -> swOnlyContacts
@@ -205,9 +205,9 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     }
 
     /**
-     * Пита за известията (Android 13+), само когато потребителят включи "Показвай държавата". Пита и
-     * за контактите: без тях контактите не могат да се различат и също получават известие. Те не са
-     * задължителни: при отказ остава бележката под настройките.
+     * Asks for notifications (Android 13+) only when the user turns on "Show the country". Also asks
+     * for contacts: without them contacts cannot be told apart and get a notification too. Neither is
+     * required: on a refusal the hint below the settings stays.
      */
     private fun askNotifications() {
         val wanted = buildList {
@@ -220,16 +220,16 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             notifyAskedAt = SystemClock.elapsedRealtime()
             a.requestPermissions(wanted.toTypedArray(), REQ_NOTIFY)
         } else if (!CallerNotifier.canPost(a)) {
-            // Разрешението го има, но известията са спрени от настройките: там се пускат на ръка.
+            // The permission is granted, but notifications are off in settings: they are turned on there by hand.
             openNotificationSettings()
         }
     }
 
-    /** Същото като при контактите: отказ в диалога изключва превключвателя, пропуснат диалог отваря настройките. */
+    /** Same as for contacts: a refusal in the dialog turns off the switch, a skipped dialog opens the settings. */
     private fun onNotificationsResult(permissions: Array<out String>) {
         if (CallerNotifier.canPost(a)) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Manifest.permission.POST_NOTIFICATIONS !in permissions) {
-            // Питахме само за контактите, а известията са спрени от настройките.
+            // We asked only for contacts, and notifications are off in settings.
             openNotificationSettings()
             return
         }
@@ -248,7 +248,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         notifyHint.visibility = if (swShowCountry.isChecked && !CallerNotifier.canPost(a)) View.VISIBLE else View.GONE
     }
 
-    // --- Какво става с блокираното обаждане ------------------------------------------------
+    // --- What happens to a blocked call ----------------------------------------------------
 
     private fun chooseBlockAction() {
         val actions = BlockAction.entries
@@ -276,7 +276,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         }
     }
 
-    // --- Известия --------------------------------------------------------------------------
+    // --- Notifications ---------------------------------------------------------------------
 
     private fun chooseNotifyMode() {
         val modes = NotifyMode.entries
@@ -290,7 +290,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
                 when (mode) {
                     NotifyMode.OFF -> Unit
                     NotifyMode.EVERY_CALL -> askBlockedNotifications()
-                    // Първо часът, после разрешението, за да не се появят два диалога един върху друг.
+                    // The time first, then the permission, so two dialogs do not appear on top of each other.
                     NotifyMode.DAILY -> pickSummaryTime { askBlockedNotifications() }
                 }
             }
@@ -312,7 +312,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             DateFormat.is24HourFormat(a),
         ).apply {
             setTitle(R.string.notify_time_title)
-            // Отказ оставя досегашния час (по подразбиране 20:00), обобщението остава включено.
+            // Cancelling keeps the previous time (20:00 by default); the summary stays on.
             setOnDismissListener { then() }
             show()
         }
@@ -325,8 +325,8 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     }
 
     /**
-     * На Android 13+ иска разрешение за известия, само когато потребителят ги включи. Ако разрешението
-     * е дадено, но известията са спрени от настройките (или на Android 10–12), отваря настройките им.
+     * On Android 13+ asks for the notification permission only when the user turns them on. If the
+     * permission is granted but notifications are off in settings (or on Android 10–12), opens their settings.
      */
     private fun askBlockedNotifications(fromHint: Boolean = false) {
         if (Notifier.canPost(a)) return
@@ -342,8 +342,8 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
 
     private fun onBlockedNotifyResult() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || Notifier.canPost(a)) return
-        // Като при контактите: след два отказа системата не показва диалога, тогава отваряме настройките.
-        // Ако потребителят е отказал сам, изключваме известията.
+        // As with contacts: after two refusals the system stops showing the dialog, so we open the settings.
+        // If the user refused themselves, we turn notifications off.
         val dialogSkipped = SystemClock.elapsedRealtime() - blockedNotifyAskedAt < PERMISSION_DIALOG_SKIPPED_MS &&
             !a.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
         if (dialogSkipped) {
@@ -365,9 +365,9 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
 
     private fun formatTime(minutes: Int): String = formatTime(a, minutes)
 
-    // --- Графици ---------------------------------------------------------------------------
+    // --- Schedules -------------------------------------------------------------------------
 
-    /** "Активен сега" в списъка; при смяна на активните режими старият отговор на "Провери номер" не важи. */
+    /** "Active now" in the list; when the active modes change, the old "Check a number" answer is stale. */
     fun showSchedules() {
         val schedules = store.schedules
         val now = LocalDateTime.now()
@@ -397,14 +397,14 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         ScheduleMode.SILENCE_ALL -> R.string.schedule_mode_silence
     }
 
-    /** "22:00–07:00 · Всеки ден" или "Цял ден · Събота и неделя". */
+    /** "22:00–07:00 · Every day" or "All day · Saturday and Sunday". */
     private fun scheduleLabel(s: Schedule): String {
         val time = if (s.allDay) a.getString(R.string.schedule_all_day)
         else a.getString(R.string.schedule_range, formatTime(s.start), formatTime(s.end))
         return a.getString(R.string.schedule_when, time, daysText(s.days))
     }
 
-    /** Дните от седмицата в реда за региона на телефона (в САЩ от неделя, в Европа от понеделник). */
+    /** The days of the week in the order for the phone's region (from Sunday in the US, from Monday in Europe). */
     private fun weekDays(): List<DayOfWeek> {
         val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
         return (0L..6L).map { first.plus(it) }
@@ -417,7 +417,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         else -> weekDays().filter { it in days }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, a.appLocale()) }
     }
 
-    /** Нов график ([existing] = null) или промяна. По подразбиране: нощем, всеки ден, пускай само списъка и контактите. */
+    /** A new schedule ([existing] = null) or an edit. Default: at night, every day, allow only the list and contacts. */
     private fun editSchedule(existing: Schedule?) {
         val view = a.layoutInflater.inflate(R.layout.dialog_schedule, null)
         var start = existing?.start ?: DEFAULT_SCHEDULE_START
@@ -481,7 +481,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         if (existing != null) builder.setNeutralButton(R.string.remove) { _, _ -> confirmRemoveSchedule(existing) }
         val dialog = builder.create()
         dialog.setOnShowListener {
-            // Без дни графикът не важи никога: диалогът остава отворен.
+            // Without days the schedule never applies: the dialog stays open.
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (days.isEmpty()) {
                     a.toast(a.getString(R.string.schedule_no_days))
@@ -508,7 +508,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         }
     }
 
-    /** Нов график отива накрая, промененият остава на мястото си. */
+    /** A new schedule goes at the end; an edited one stays in place. */
     private fun saveSchedule(schedule: Schedule, oldMode: ScheduleMode?) {
         val old = store.schedules
         store.schedules = if (old.any { it.id == schedule.id }) {
@@ -517,9 +517,9 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             old + schedule
         }
         onSchedulesChanged()
-        // Без достъп до контактите този режим не блокира никого: питаме, щом бъде избран. При промяна
-        // само на часовете не питаме пак: след два отказа това би отваряло настройките при всеки запис,
-        // а бележката под настройките остава.
+        // Without contacts access this mode blocks nobody: we ask as soon as it is chosen. When only the
+        // hours change we do not ask again: after two refusals that would open the settings on every save,
+        // and the hint below the settings stays anyway.
         if (schedule.mode == ScheduleMode.LIST_AND_CONTACTS && oldMode != ScheduleMode.LIST_AND_CONTACTS) askContacts(null)
     }
 
@@ -542,25 +542,25 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         a.schedulesChanged()
     }
 
-    // --- Провери номер ---------------------------------------------------------------------
+    // --- Check a number --------------------------------------------------------------------
 
     private fun checkNumber() {
         val number = checkInput.text.toString()
         if (number.isBlank()) return
         val settings = store.settings
         val lists = store.lists()
-        // Търсенето в контактите е I/O: правим го във фонова нишка, както при истинско обаждане.
+        // The contacts lookup is I/O: do it on a background thread, as for a real call.
         a.load({
             val checked = NumberRules.needsContactCheck(number, settings, lists)
             val found = if (checked) Contacts.lookup(a, number) else false
-            // Без търсене (напр. скрит номер) достъпът пак има значение за графика с контактите.
+            // Without a lookup (e.g. a hidden number) access still matters for the contacts schedule.
             val readable = if (checked) found != null else Contacts.canRead(a)
             val v = NumberRules.decide(number, found == true, settings, lists, contactsReadable = readable)
             v to NumberRules.listNote(number, v.reason, settings.home, lists)
         }) { (v, note) -> showCheckResult(v, settings.home, note) }
     }
 
-    /** "Ще бъде блокиран · В черния списък · Зъболекар": бележката на записа, заради който е решено. */
+    /** "Will be blocked · In the blacklist · Dentist": the note of the entry that decided it. */
     private fun showCheckResult(v: Verdict, home: Country, note: String?) {
         checkResult.visibility = View.VISIBLE
         checkResult.setBackgroundResource(if (v.allow) R.drawable.bg_pill_allow else R.drawable.bg_pill_block)
@@ -572,16 +572,16 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         ).joinToString(" · ")
     }
 
-    /** Паузата или държавата са се сменили: старият отговор вече може да е грешен. */
+    /** The pause or the country changed: the old answer may now be wrong. */
     fun hideCheckResult() {
         checkResult.visibility = View.GONE
     }
 
     private companion object {
         const val REQ_CONTACTS = 2
-        /** Известия за "Показвай държавата на обаждащия се". */
+        /** Notifications for "Show the caller's country". */
         const val REQ_NOTIFY = 3
-        /** Известия за блокираните обаждания. */
+        /** Notifications for blocked calls. */
         const val REQ_BLOCKED_NOTIFY = 4
         const val PERMISSION_DIALOG_SKIPPED_MS = 500L
         const val STATE_CONTACTS_ASKED_AT = "contacts_asked_at"
@@ -595,7 +595,7 @@ class SettingsTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     }
 }
 
-/** "22:00" по формата на телефона (12/24 часа); [minutes] са от полунощ. */
+/** "22:00" in the phone's format (12/24 hours); [minutes] are since midnight. */
 fun formatTime(context: Context, minutes: Int): String {
     val c = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, minutes / 60)

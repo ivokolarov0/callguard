@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Раздел "Последни обаждания": блокираните, пуснатите и статистиката. Между блокираните и пуснатите
-  има ясна черта, а заглавията им са с точка в цвета на списъка (червена и зелена).
+  The "Recent calls" tab: blocked, allowed and statistics. There is a clear line between blocked and
+  allowed, and their headings have a dot in the list's color (red and green).
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/pageRecent"
@@ -10,7 +10,7 @@
 
     <LinearLayout style="@style/TabContent">
 
-        <!-- Блокирани обаждания -->
+        <!-- Blocked calls -->
         <LinearLayout
             android:id="@+id/logCard"
             style="@style/Card"
@@ -75,7 +75,7 @@
 
         <View style="@style/SectionDivider" />
 
-        <!-- Пуснати обаждания: за да се блокира номер с едно натискане -->
+        <!-- Allowed calls: to block a number with one tap -->
         <LinearLayout
             style="@style/Card"
             android:layout_marginTop="0dp">
@@ -133,7 +133,7 @@
 
         <View style="@style/SectionDivider" />
 
-        <!-- Статистика -->
+        <!-- Statistics -->
         <LinearLayout
             style="@style/Card"
             android:layout_marginTop="0dp">

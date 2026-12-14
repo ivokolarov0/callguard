@@ -10,10 +10,10 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 /**
- * Изскачащо известие "Обаждане от Австрия", докато телефонът звъни. Каналът е с висока важност,
- * за да се показва отгоре, но без звук и вибрация: телефонът вече звъни. Без READ_PHONE_STATE не
- * разбираме кога обаждането е свършило, затова известието изтича само след [TIMEOUT_MS] и се маха
- * при следващото входящо обаждане ([cancel]). Известието е едно: новото заменя старото.
+ * A heads-up notification "Call from Austria" while the phone rings. The channel has high importance
+ * so it shows on top, but no sound or vibration: the phone is already ringing. Without READ_PHONE_STATE
+ * we cannot tell when the call ended, so the notification times out after [TIMEOUT_MS] and is removed
+ * on the next incoming call ([cancel]). There is only one: a new one replaces the old one.
  */
 object CallerNotifier {
 
@@ -22,8 +22,8 @@ object CallerNotifier {
     private const val TIMEOUT_MS = 45_000L
 
     /**
-     * Известията са разрешени: на Android 13+ трябва POST_NOTIFICATIONS, а и потребителят може да
-     * спре всички известия на приложението или само този канал.
+     * Notifications are allowed: Android 13+ needs POST_NOTIFICATIONS, and the user can also turn
+     * off all of the app's notifications or just this channel.
      */
     fun canPost(context: Context): Boolean {
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -34,7 +34,7 @@ object CallerNotifier {
     }
 
     fun show(context: Context, number: String, notice: CallerNotice) {
-        // Услугата няма Activity, затова езикът на приложението се прилага тук.
+        // The service has no Activity, so the app's language is applied here.
         val ctx = Lang.wrap(context)
         val nm = manager(ctx)
         ensureChannel(ctx, nm)
@@ -66,7 +66,7 @@ object CallerNotifier {
         try {
             manager(context).cancel(ID)
         } catch (e: Exception) {
-            // Няма какво да се направи; известието така или иначе изтича само.
+            // Nothing to do; the notification times out by itself anyway.
         }
     }
 
@@ -75,7 +75,7 @@ object CallerNotifier {
         channel.description = ctx.getString(R.string.notice_channel_desc)
         channel.setSound(null, null)
         channel.enableVibration(false)
-        // Ако каналът вече съществува, системата обновява само името и описанието (на текущия език).
+        // If the channel already exists, the system updates only its name and description (in the current language).
         nm.createNotificationChannel(channel)
     }
 

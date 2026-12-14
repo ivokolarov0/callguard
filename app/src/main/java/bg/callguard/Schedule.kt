@@ -4,23 +4,23 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 /**
- * Какво важи по време на график. Графикът само добавя ограничения към обичайните правила:
- * черният списък, скритите номера и правилото за държавата работят както винаги.
+ * What applies during a schedule. A schedule only adds restrictions to the usual rules:
+ * the blacklist, hidden numbers and the country rule work as always.
  */
 enum class ScheduleMode {
-    /** Звъни само белият списък. */
+    /** Only the whitelist rings. */
     ALLOWED_LIST,
 
-    /** Звънят белият списък и контактите (контактът пак минава през обичайните правила). */
+    /** The whitelist and contacts ring (a contact still goes through the usual rules). */
     LIST_AND_CONTACTS,
 
-    /** Всяко обаждане, което иначе би звъннало, се заглушава. */
+    /** Every call that would otherwise ring is silenced. */
     SILENCE_ALL,
 }
 
 /**
- * Часови прозорец [start]–[end] (минути от полунощ, местно време) в дните [days]. Денят е този, в
- * който прозорецът започва: понеделник 22:00–07:00 трае до вторник 07:00. [start] == [end] е цял ден.
+ * A time window [start]–[end] (minutes since midnight, local time) on the days [days]. The day is the one
+ * the window starts on: Monday 22:00–07:00 lasts until Tuesday 07:00. [start] == [end] is a whole day.
  */
 data class Schedule(
     val id: Long,
@@ -33,7 +33,7 @@ data class Schedule(
 
     val overMidnight: Boolean get() = end < start
 
-    /** Чиста логика: часът се подава отвън, за да се тества. Местното време следва смяната на часа. */
+    /** Pure logic: the time is passed in so it can be tested. Local time follows daylight saving changes. */
     fun isActive(now: LocalDateTime): Boolean {
         val today = now.dayOfWeek
         val minute = now.hour * 60 + now.minute
@@ -49,15 +49,15 @@ object Schedules {
 
     const val MINUTES_PER_DAY = 24 * 60
 
-    /** Активните в момента. */
+    /** The ones active right now. */
     fun active(schedules: List<Schedule>, now: LocalDateTime): List<Schedule> = schedules.filter { it.isActive(now) }
 
     fun modes(schedules: List<Schedule>, now: LocalDateTime): Set<ScheduleMode> =
         active(schedules, now).mapTo(HashSet()) { it.mode }
 
     /**
-     * От двата режима, които ограничават кой звъни, по-строгият: "само белият списък" пред
-     * "белият списък и контактите". null, ако нито един не е активен.
+     * Of the two modes that limit who rings, the stricter one: "whitelist only" over
+     * "whitelist and contacts". null if neither is active.
      */
     fun filter(modes: Set<ScheduleMode>): ScheduleMode? = when {
         ScheduleMode.ALLOWED_LIST in modes -> ScheduleMode.ALLOWED_LIST
@@ -65,24 +65,24 @@ object Schedules {
         else -> null
     }
 
-    /** Графикът, който се показва на екрана, ако са активни няколко: заглушаването, после по-строгият. */
+    /** The schedule shown on screen when several are active: silencing first, then the stricter one. */
     fun shown(active: List<Schedule>): Schedule? =
         active.firstOrNull { it.mode == ScheduleMode.SILENCE_ALL }
             ?: active.firstOrNull { it.mode == ScheduleMode.ALLOWED_LIST }
             ?: active.firstOrNull()
 
     /**
-     * До кога [mode] остава активен, по всички графици: първата минута след [now], в която нито един
-     * график с този режим не важи. Така цял ден (до полунощ, а при няколко поредни дни и по-късно) и
-     * графици един след друг (22:00–07:00 и 07:00–09:00) дават истинския край. null, ако не свършва
-     * (цял ден всеки ден) или в момента не е активен.
+     * Until when [mode] stays active across all schedules: the first minute after [now] in which no
+     * schedule with this mode applies. This way a whole day (until midnight, or later for several days
+     * in a row) and back-to-back schedules (22:00–07:00 and 07:00–09:00) give the real end. null if it
+     * never ends (all day every day) or is not active right now.
      */
     fun activeUntil(schedules: List<Schedule>, mode: ScheduleMode, now: LocalDateTime): LocalDateTime? {
         val own = schedules.filter { it.mode == mode }
         fun active(t: LocalDateTime) = own.any { it.isActive(t) }
         var t = now.withSecond(0).withNano(0)
         if (!active(t)) return null
-        // Най-дълго: всеки ден цял ден, т.е. седмица; минута по минута е под 11 000 проверки.
+        // At most: all day every day, i.e. a week; minute by minute that is under 11,000 checks.
         repeat(7 * MINUTES_PER_DAY + 1) {
             t = t.plusMinutes(1)
             if (!active(t)) return t
@@ -90,13 +90,13 @@ object Schedules {
         return null
     }
 
-    /** Ред по ред: `id начало край дни режим`; дните са битове, понеделник = 1. */
+    /** One per line: `id start end days mode`; days are bits, Monday = 1. */
     fun serialize(schedules: List<Schedule>): String = schedules.joinToString("") { s ->
         val mask = s.days.fold(0) { m, d -> m or (1 shl (d.value - 1)) }
         "${s.id}\t${s.start}\t${s.end}\t$mask\t${s.mode.name}\n"
     }
 
-    /** Повредените редове и графиците без дни се пропускат. */
+    /** Corrupt lines and schedules without days are skipped. */
     fun parse(text: String?): List<Schedule> {
         if (text.isNullOrEmpty()) return emptyList()
         return text.lineSequence().mapNotNull { line ->

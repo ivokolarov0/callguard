@@ -5,8 +5,8 @@ import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
 /**
- * Файлът, с който списъците се изнасят и внасят ("Изнеси списъците" / "Внеси списъци"). Обикновен
- * текст, по един запис на ред, за да може да се чете и пише и на ръка:
+ * The file the lists are exported to and imported from ("Export lists" / "Import lists"). Plain
+ * text, one entry per line, so it can also be read and written by hand:
  *
  * ```
  * callguard-lists 1
@@ -14,19 +14,19 @@ import java.time.temporal.ChronoUnit
  * block +44* until=2027-01-01T10:00:00Z
  * ```
  *
- * Първият ред (без празните и коментарите) е версията на формата. Всичко след `#` е коментар, а
- * празните редове не са записи. Номерът може да е с интервали или тирета (`allow 0888 123 456`);
- * националният формат се допълва с кода на избраната държава, както при въвеждане на ръка
+ * The first line (ignoring blank lines and comments) is the format version. Everything after `#` is a
+ * comment, and blank lines are not entries. The number may contain spaces or dashes (`allow 0888 123 456`);
+ * the national format gets the selected country's code added, as when typing it in by hand
  * ([NumberRules.listPattern]).
  *
- * След номера може да има полета `ключ=стойност`:
- * - `until=` е краят на временен запис ([NumberLists.expires]), като миг в UTC (ISO 8601). Изтекъл
- *   запис не се внася.
- * - `note=` е бележката ([NumberLists.notes]). Тя е винаги последна и е всичко до края на реда, с
- *   интервалите и `#`.
- * Непознатите полета се пропускат, за да може тази версия да чете и по-нови файлове.
+ * The number may be followed by `key=value` fields:
+ * - `until=` is the end of a temporary entry ([NumberLists.expires]), as an instant in UTC (ISO 8601).
+ *   An expired entry is not imported.
+ * - `note=` is the note ([NumberLists.notes]). It always comes last and is everything up to the end of
+ *   the line, spaces and `#` included.
+ * Unknown fields are skipped, so this version can also read newer files.
  *
- * Чиста логика без Android зависимости, за да се тества с обикновени unit тестове.
+ * Pure logic without Android dependencies, so it can be tested with plain unit tests.
  */
 object ListsFile {
 
@@ -36,7 +36,7 @@ object ListsFile {
     private const val BLOCK = "block"
     private const val UNTIL = "until="
 
-    /** Какво е прочетено от файла: записите и колко реда не могат да се внесат. */
+    /** What was read from the file: the entries and how many lines could not be imported. */
     data class Parsed(val lists: NumberLists, val skipped: Int) {
         val size: Int get() = lists.white.size + lists.black.size
     }
@@ -56,9 +56,9 @@ object ListsFile {
     }
 
     /**
-     * Записите от файла. Ред, който не е запис (непозната дума, номер без цифри, повреден край) или
-     * чийто край е минал преди [now], се брои в [Parsed.skipped]. Ако един номер е и в двата
-     * списъка, печели последният ред, както при добавяне на ръка.
+     * The entries from the file. A line that is not an entry (unknown word, number without digits, corrupt
+     * end) or whose end is before [now] is counted in [Parsed.skipped]. If a number is in both lists,
+     * the last line wins, as when adding by hand.
      */
     fun parse(text: String, home: Country, now: Long): Parsed {
         var lists = NumberLists()
@@ -81,8 +81,8 @@ object ListsFile {
     }
 
     /**
-     * Редът без коментара и бележката му. Бележката е от "note=" до края; "#" преди нея започва
-     * коментар, в който е и тя.
+     * The line without its comment and its note. The note runs from "note=" to the end; a "#" before it
+     * starts a comment that contains the note too.
      */
     private fun splitNote(raw: String): Pair<String, String?> {
         val noteAt = NOTE_FIELD.find(raw)?.range
@@ -91,13 +91,13 @@ object ListsFile {
         return raw.substring(0, noteAt.first).trim() to raw.substring(noteAt.last + 1)
     }
 
-    /** "callguard-lists 1" (и по-нова версия: полетата, които тя добавя след номера ѝ, се пропускат). */
+    /** "callguard-lists 1" (or a newer version: the fields it adds after its number are skipped). */
     private fun isHeader(line: String): Boolean {
         val parts = line.split(WS)
         return parts.size >= 2 && parts[0].equals(HEADER, ignoreCase = true) && parts[1].toIntOrNull() != null
     }
 
-    /** "allow +359888123456 until=…" -> запис; null, ако редът не е запис. */
+    /** "allow +359888123456 until=…" -> an entry; null if the line is not an entry. */
     private fun parseLine(head: String, note: String?, home: Country): Line? {
         val tokens = head.split(WS)
         val white = when (tokens[0].lowercase()) {
@@ -105,15 +105,15 @@ object ListsFile {
             BLOCK -> false
             else -> return null
         }
-        // Номерът е всичко до първото поле "ключ=стойност".
+        // The number is everything up to the first "key=value" field.
         val rest = tokens.drop(1)
         val numberEnd = rest.indexOfFirst { it.contains('=') }.let { if (it < 0) rest.size else it }
         val number = rest.take(numberEnd).joinToString("")
         if (number.isEmpty() || number.any { it !in NUMBER_CHARS }) return null
-        // "*" е позволена само накрая: "+44*7" не е префикс, а грешка.
+        // "*" is allowed only at the end: "+44*7" is not a prefix but an error.
         if (number.dropLastWhile { it == '*' }.contains('*') || number.count { it == '*' } > 1) return null
         val pattern = NumberRules.listPattern(number, home) ?: return null
-        // Повреден край не прави записа постоянен: по-добре да не се внесе, отколкото да остане завинаги.
+        // A corrupt end does not make the entry permanent: better not to import it than to keep it forever.
         val untilText = rest.drop(numberEnd).lastOrNull { it.startsWith(UNTIL, ignoreCase = true) }?.substring(UNTIL.length)
         val until = if (untilText == null) 0L else parseInstant(untilText) ?: return null
         return Line(white, pattern, until, note?.let { ListNotes.clean(it) }?.takeIf { it.isNotEmpty() })
@@ -126,9 +126,9 @@ object ListsFile {
     }
 
     /**
-     * Внесените записи, добавени към сегашните. Ако номер е в другия списък, се мести, както при
-     * добавяне на ръка. Краят на записа идва от файла (без `until=` записът става постоянен), а
-     * бележката от файла заменя сегашната; без `note=` сегашната остава.
+     * The imported entries added to the current ones. If a number is in the other list, it moves, as when
+     * adding by hand. The entry's end comes from the file (without `until=` the entry becomes permanent),
+     * and the note from the file replaces the current one; without `note=` the current one stays.
      */
     fun merge(current: NumberLists, imported: NumberLists): NumberLists {
         var result = current
@@ -137,21 +137,21 @@ object ListsFile {
         return result
     }
 
-    /** Колко записа от [imported] ги няма в същия списък в [current], т.е. ще се добавят или преместят. */
+    /** How many entries of [imported] are not in the same list in [current], i.e. will be added or moved. */
     fun added(current: NumberLists, imported: NumberLists): Int =
         (imported.white - current.white).size + (imported.black - current.black).size
 
-    /** Колко записа от [before] ги няма в нито един от списъците в [after]. Преместените не се броят. */
+    /** How many entries of [before] are in neither list in [after]. Moved ones are not counted. */
     fun removed(before: NumberLists, after: NumberLists): Int =
         ((before.white + before.black) - (after.white + after.black)).size
 
     /**
-     * Най-много толкова записа се внасят наведнъж. Всеки запис е ред на екрана, а списъкът, който
-     * човек пише сам, е от десетки номера; хиляди номера от чужд списък биха спрели приложението.
+     * At most this many entries are imported at once. Every entry is a row on screen, and a list a person
+     * writes by hand has dozens of numbers; thousands of numbers from someone else's list would stall the app.
      */
     const val MAX_ENTRIES = 1000
 
-    /** Някои редактори (Notepad) слагат BOM в началото на файла. */
+    /** Some editors (Notepad) put a BOM at the start of the file. */
     private val BOM = Char(0xFEFF).toString()
     private val WS = Regex("\\s+")
     private val NOTE_FIELD = Regex("(?i)(?<=\\s)note=")
