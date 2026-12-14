@@ -23,9 +23,9 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Главният екран с три раздела и долна лента: "Начало" ([HomeTab]), "Последни обаждания"
- * ([RecentTab]) и "Настройки" ([SettingsTab]). Тук са общото за тях: разделите, ролята, езикът и
- * промените, които засягат повече от един раздел.
+ * Главният екран с три раздела и долна лента: "Начало" ([HomeTab] и [ListsSection]), "Последни
+ * обаждания" ([RecentTab]) и "Настройки" ([SettingsTab]). Тук са общото за тях: разделите, ролята,
+ * езикът и промените, които засягат повече от един раздел.
  */
 class MainActivity : Activity() {
 
@@ -33,6 +33,7 @@ class MainActivity : Activity() {
         private set
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var homeTab: HomeTab
+    private lateinit var listsSection: ListsSection
     private lateinit var recentTab: RecentTab
     private lateinit var settingsTab: SettingsTab
     private lateinit var listsTransfer: ListsTransfer
@@ -57,8 +58,9 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
         drawEdgeToEdge()
 
-        homeTab = HomeTab(this, savedInstanceState)
-        recentTab = RecentTab(this)
+        homeTab = HomeTab(this)
+        listsSection = ListsSection(this, savedInstanceState)
+        recentTab = RecentTab(this, savedInstanceState)
         settingsTab = SettingsTab(this, savedInstanceState)
         listsTransfer = ListsTransfer(this)
 
@@ -90,6 +92,7 @@ class MainActivity : Activity() {
         homeTab.onResume()
         recentTab.onResume()
         settingsTab.onResume()
+        listsSection.refresh()
         // Само отлага опресняването: store.lists() чисти изтеклите временни записи и слушателят се вика
         // още докато listsChanged() чете, а повторно влизане в нея би построило редовете два пъти.
         listsListener = store.onListsChanged { scheduleListsRefresh(0) }
@@ -102,7 +105,8 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_TAB, tab.name)
-        homeTab.onSaveInstanceState(outState)
+        listsSection.onSaveInstanceState(outState)
+        recentTab.onSaveInstanceState(outState)
         settingsTab.onSaveInstanceState(outState)
     }
 
@@ -167,7 +171,7 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Полетата за номер са в "Настройки": клавиатурата не бива да остане отворена над друг раздел. */
+    /** Полетата за номер са в "Начало" и "Настройки": клавиатурата не бива да остане отворена над друг раздел. */
     private fun hideKeyboard() {
         val focus = currentFocus ?: return
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(focus.windowToken, 0)
@@ -175,33 +179,39 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Известията, плочката и уиджетът отварят "Начало"; известието за блокираните обаждания
-     * превърта и до списъка им. От Recents системата пак подава първоначалния intent с extra-тата,
-     * затова тогава оставяме раздела, който е бил избран.
+     * Плочката, уиджетът и известието за държавата отварят "Начало"; известието за блокираните
+     * обаждания отваря списъка им в "Последни". От Recents системата пак подава първоначалния intent
+     * с extra-тата, затова тогава оставяме раздела, който е бил избран.
      */
     private fun openAsked(intent: Intent?) {
         if (intent == null) return
         val showLog = intent.getBooleanExtra(EXTRA_SHOW_LOG, false)
-        val home = showLog || intent.getBooleanExtra(EXTRA_HOME, false) ||
-            intent.action == TileService.ACTION_QS_TILE_PREFERENCES
+        val home = intent.getBooleanExtra(EXTRA_HOME, false) || intent.action == TileService.ACTION_QS_TILE_PREFERENCES
         intent.removeExtra(EXTRA_SHOW_LOG)
         intent.removeExtra(EXTRA_HOME)
-        if (!home || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        selectTab(Tab.HOME)
-        if (showLog) homeTab.scrollToLogWhenShown()
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when {
+            showLog -> showBlockedCalls()
+            home -> selectTab(Tab.HOME)
+        }
+    }
+
+    /** Броят в картата на "Начало" и известието: раздел "Последни", превъртян до блокираните обаждания. */
+    fun showBlockedCalls() {
+        selectTab(Tab.RECENT)
+        recentTab.scrollToLogWhenShown()
     }
 
     // --- Промени, които засягат повече от един раздел -------------------------------------
 
     /**
-     * Списъците решават и кои номера се виждат в "Последни обаждания". [SettingsTab.refreshLists]
-     * насрочва следващото опресняване ([scheduleListsRefresh]) за края на временен запис.
+     * Списъците решават и кои номера се виждат в "Последни обаждания", а бележката до блокираното
+     * обаждане идва от записа в списъка. [ListsSection.refresh] насрочва следващото опресняване
+     * ([scheduleListsRefresh]) за края на временен запис.
      */
     fun listsChanged() {
-        settingsTab.refreshLists()
-        recentTab.showRecent()
-        // Бележката до блокираното обаждане идва от записа в списъка.
-        homeTab.listsChanged()
+        listsSection.refresh()
+        recentTab.listsChanged()
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -221,7 +231,7 @@ class MainActivity : Activity() {
         settingsTab.refreshCountry()
         settingsTab.hideCheckResult()
         listsChanged()
-        homeTab.refreshLog()
+        recentTab.refreshLog()
     }
 
     /** Пауза или включване отвън (плочката, уиджетът) или краят на паузата: от нея зависи и "Провери номер". */
@@ -249,12 +259,15 @@ class MainActivity : Activity() {
      */
     fun addToList(white: Boolean, pattern: String, until: Long = 0, note: String? = null) {
         store.addToList(white, pattern, until, note)
-        settingsTab.clearSearch()
+        listsSection.clearSearch()
         toast(Texts.addedToList(this, white, pattern, until))
     }
 
     /** След внасяне от файл ([ListsTransfer]): търсенето не бива да скрие внесените записи. */
-    fun clearListSearch() = settingsTab.clearSearch()
+    fun clearListSearch() = listsSection.clearSearch()
+
+    /** Сменена бележка в списъците: отговорът на "Провери номер" я показва, затова вече не важи. */
+    fun hideCheckResult() = settingsTab.hideCheckResult()
 
     /** Номер от блокираните обаждания или от статистиката: в белия списък след потвърждение. */
     fun confirmAllow(pattern: String) {
@@ -382,7 +395,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        /** С този extra известията отварят "Начало" на списъка с блокирани обаждания. */
+        /** С този extra известията отварят "Последни" на списъка с блокирани обаждания. */
         const val EXTRA_SHOW_LOG = "show_log"
         /** С този extra плочката, уиджетът и известието за държавата отварят "Начало". */
         private const val EXTRA_HOME = "show_home"
