@@ -8,9 +8,9 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /**
- * Плочката в бързите настройки: показва дали защитата е включена, а натискането я спира за час
- * или я включва отново. Без ролята отваря приложението, за да се настрои. Не е "активна" плочка:
- * системата вика [onStartListening] при всяко отваряне на панела, затова изтеклата пауза се вижда веднага.
+ * The quick settings tile: shows whether protection is on, and a tap pauses it for an hour or
+ * turns it back on. Without the role it opens the app to set it up. It is not an "active" tile:
+ * the system calls [onStartListening] every time the panel opens, so an expired pause shows at once.
  */
 class ProtectionTile : TileService() {
 
@@ -25,7 +25,7 @@ class ProtectionTile : TileService() {
             openApp()
             return
         }
-        // От заключен екран защитата не бива да се спира от всеки, който държи телефона.
+        // From the lock screen, not just anyone holding the phone should be able to pause protection.
         if (isLocked) unlockAndRun { toggle() } else toggle()
     }
 
@@ -53,7 +53,7 @@ class ProtectionTile : TileService() {
         tile.updateTile()
     }
 
-    // Старият вариант с Intent е само за Android 13 и по-стари, където още работи.
+    // The old Intent variant is only for Android 13 and older, where it still works.
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openApp() {
         val intent = MainActivity.openHome(this)

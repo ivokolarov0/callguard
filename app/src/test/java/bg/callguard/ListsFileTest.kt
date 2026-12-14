@@ -23,7 +23,7 @@ class ListsFileTest {
                 "block +44* until=2027-01-01T10:00:00Z note=UK spam\n",
             text,
         )
-        // Бележката е всичко след "note=", с "#" в нея.
+        // The note is everything after "note=", "#" included.
         assertEquals(ListsFile.Parsed(lists, skipped = 0), ListsFile.parse(text, bg, NOW))
     }
 
@@ -52,7 +52,7 @@ class ListsFileTest {
         )
         val imported = NumberLists(white = setOf("+44*"), black = setOf("+359700*"), notes = mapOf("+359700*" to "spam"))
         val merged = ListsFile.merge(current, imported)
-        // +44* без until= във файла става постоянен; бележката му остава, а на +359700* се сменя.
+        // +44* without until= in the file becomes permanent; its note stays, while +359700*'s changes.
         assertEquals(emptyMap<String, Long>(), merged.expires)
         assertEquals(mapOf("+44*" to "work", "+359700*" to "spam"), merged.notes)
     }
@@ -64,7 +64,7 @@ class ListsFileTest {
             "callguard-lists 1\nallow +359888123456\nallow +44*\nblock +12025550123\nblock +359700*\n",
             text,
         )
-        // Записите са в международен вид, затова не зависят от държавата на другия телефон.
+        // Entries are in international form, so they do not depend on the other phone's country.
         assertEquals(ListsFile.Parsed(lists, skipped = 0), ListsFile.parse(text, gb, NOW))
     }
 
@@ -126,7 +126,7 @@ class ListsFileTest {
     @Test fun commentRightAfterTheNumberIsCut() {
         val parsed = ListsFile.parse("block +359888123456#spam\nallow #only a comment\n", bg, NOW)
         assertEquals(setOf("+359888123456"), parsed.lists.black)
-        // "allow" без номер не е запис.
+        // "allow" without a number is not an entry.
         assertEquals(1, parsed.skipped)
     }
 
@@ -161,18 +161,18 @@ class ListsFileTest {
         val merged = ListsFile.merge(current, imported)
         assertEquals(setOf("+359888000000", "+359700*"), merged.white)
         assertEquals(setOf("+44*", "+1*"), merged.black)
-        // +359888000000 вече е разрешен; другите три са нови или преместени.
+        // +359888000000 is already allowed; the other three are new or moved.
         assertEquals(3, ListsFile.added(current, imported))
-        // При добавяне нищо не се маха: преместените записи пак са в списъците.
+        // Adding removes nothing: moved entries are still in the lists.
         assertEquals(0, ListsFile.removed(current, merged))
     }
 
     @Test fun replaceCountsEntriesMissingFromTheFileAsRemoved() {
         val current = NumberLists(white = setOf("+44*", "+359888000000"), black = setOf("+359700*"))
         val imported = NumberLists(black = setOf("+44*", "+1*"))
-        // +44* е преместен, а не махнат; +359888000000 и +359700* ги няма във файла.
+        // +44* was moved, not removed; +359888000000 and +359700* are not in the file.
         assertEquals(2, ListsFile.removed(current, imported))
-        // +44* (преместен) и +1* (нов).
+        // +44* (moved) and +1* (new).
         assertEquals(2, ListsFile.added(current, imported))
     }
 
@@ -184,7 +184,7 @@ class ListsFileTest {
     }
 
     private companion object {
-        /** 2026-12-14 00:00 UTC: преди краищата в тестовете (2027) и след изтеклите (2020). */
+        /** 2026-12-14 00:00 UTC: before the ends in the tests (2027) and after the expired ones (2020). */
         val NOW = java.time.Instant.parse("2026-12-14T00:00:00Z").toEpochMilli()
     }
 }

@@ -19,8 +19,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 
 /**
- * Раздел "Последни обаждания": блокираните обаждания, пуснатите (за да се блокира номер с едно
- * натискане) и статистиката на блокираните.
+ * The "Recent calls" tab: blocked calls, allowed calls (to block a number with one tap) and
+ * statistics on blocked calls.
  */
 class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
 
@@ -52,15 +52,15 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     private val statsNumbers: LinearLayout = a.findViewById(R.id.statsNumbers)
     private val statsSince: TextView = a.findViewById(R.id.statsSince)
 
-    /** Последно прочетеният лог, за да се покаже наново при смяна на бележките. */
+    /** The last log read, to show it again when notes change. */
     private var log: List<Store.Entry>? = null
-    /** null, докато файлът не е прочетен във фонова нишка. */
+    /** null until the file has been read on a background thread. */
     private var recent: List<Store.Entry>? = null
     private var stats: Stats? = null
     private var statsDays = savedInstanceState?.getInt(STATE_STATS_DAYS, 7) ?: 7
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var recentListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
-    /** В полунощ (или при смяна на часа) графиката трябва да се премести с един ден. */
+    /** At midnight (or when the time changes) the chart must shift by one day. */
     private val dateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = showStats()
     }
@@ -98,15 +98,15 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         out.putInt(STATE_STATS_DAYS, statsDays)
     }
 
-    /** Списъците са се сменили: бележките до блокираните и кои пуснати се виждат идват от тях. */
+    /** The lists changed: the notes next to blocked calls and which allowed calls show come from them. */
     fun listsChanged() {
         log?.let { showLog(it) }
         showRecent()
     }
 
-    // --- Блокирани обаждания ---------------------------------------------------------------
+    // --- Blocked calls ---------------------------------------------------------------------
 
-    /** Файловете се четат във фонова нишка; на екрана се показват само последните [LOG_ROWS] записа. */
+    /** The files are read on a background thread; only the last [LOG_ROWS] entries are shown on screen. */
     fun refreshLog() {
         a.load({ store.blocked() to store.stats() }) { (entries, stats) ->
             log = entries
@@ -132,12 +132,12 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             val hidden = Texts.isHidden(e.number)
             val time = format.format(Date(e.time))
             row.findViewById<TextView>(R.id.number).text = if (hidden) a.getString(R.string.hidden_number) else e.number
-            // При скрит номер причината е същата като заглавието, затова показваме само часа. При
-            // черния списък и бележката на записа, който го е блокирал: "В черния списък · Зъболекар · 14:05".
+            // For a hidden number the reason is the same as the title, so we show only the time. For the
+            // blacklist, also the note of the entry that blocked it: "In the blacklist · Dentist · 14:05".
             val note = if (hidden) null else Reason.of(e.reason)?.let { NumberRules.listNote(e.number, it, home, lists, e.pattern) }
             row.findViewById<TextView>(R.id.detail).text =
                 if (hidden) time else listOfNotNull(Texts.logReason(a, e.reason, home), note, time).joinToString(" · ")
-            // Заглушен от графика номер не би звъннал и от белия списък: "Винаги пускай" само би объркало.
+            // A number silenced by a schedule would not ring from the whitelist either: "Always allow" would only confuse.
             val silenced = e.reason == Reason.SCHEDULE_SILENCED.name
             val pattern = if (hidden || silenced) null else NumberRules.listPattern(e.number, home)
             if (pattern != null) row.setOnClickListener { a.confirmAllow(pattern) }
@@ -150,15 +150,15 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     }
 
     /**
-     * Известието и броят в картата на "Начало" отварят списъка с блокираните обаждания. Превъртаме,
-     * след като [showLog] го е попълнил: при отваряне от известието той още е празен.
+     * The notification and the count on the "Home" card open the list of blocked calls. We scroll
+     * after [showLog] has filled it: when opened from the notification it is still empty.
      */
     fun scrollToLogWhenShown() {
         if (log == null) scrollToLogPending = true else scrollToLog()
     }
 
     private fun scrollToLog() {
-        // Редовете може току-що да са добавени: превъртаме след следващото подреждане, когато височината е вярна.
+        // The rows may have just been added: scroll after the next layout pass, when the height is right.
         page.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
             override fun onGlobalLayout() {
                 page.viewTreeObserver.removeOnGlobalLayoutListener(this)
@@ -177,7 +177,7 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             .show()
     }
 
-    // --- Пуснати обаждания -----------------------------------------------------------------
+    // --- Allowed calls ---------------------------------------------------------------------
 
     private fun refreshRecent() {
         a.load({ store.recent() }) { recent ->
@@ -187,9 +187,9 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
     }
 
     /**
-     * Пуснатите обаждания, по един ред на номер (последното му обаждане). Номерата, които вече са
-     * в някой списък, не се показват: решават се от него, а не от правилото, което ги е пуснало.
-     * Номерата са записани в международен вид, затова не зависят от текущо избраната държава.
+     * Allowed calls, one row per number (its last call). Numbers already in a list are not shown:
+     * the list decides them, not the rule that let them through.
+     * Numbers are stored in international form, so they do not depend on the currently selected country.
      */
     private fun showRecent() {
         val entries = recent ?: return
@@ -201,7 +201,7 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             .filter { !NumberRules.isListed(it.first, home, lists) }
         recentEmpty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         recentHint.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
-        // Скритите (вече в списък) записи не се виждат, затова без редове бутонът само би объркал.
+        // Hidden entries (already in a list) are not shown, so with no rows the button would only confuse.
         clearRecent.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
 
         val locale = a.appLocale()
@@ -210,7 +210,7 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         for ((pattern, e) in rows) {
             val row = a.layoutInflater.inflate(R.layout.item_recent, recentBox, false)
             row.findViewById<TextView>(R.id.number).text = e.number
-            // "Номер от България" е държавата на самия номер, не на избраната сега.
+            // "Number from Bulgaria" is the country of the number itself, not the one selected now.
             val country = Countries.forNumber(pattern, preferred = home) ?: home
             row.findViewById<TextView>(R.id.detail).text =
                 "${Texts.logReason(a, e.reason, country)} · ${format.format(Date(e.time))}"
@@ -242,7 +242,7 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
             .show()
     }
 
-    // --- Статистика ------------------------------------------------------------------------
+    // --- Statistics ------------------------------------------------------------------------
 
     private fun setStatsRange(days: Int) {
         statsDays = days
@@ -272,7 +272,7 @@ class RecentTab(private val a: MainActivity, savedInstanceState: Bundle?) {
         val values = stats.lastDays(today, statsDays)
         val sum = values.sum()
         statsSummary.text = a.resources.getQuantityString(R.plurals.stats_last_days, sum, sum, statsDays)
-        // 7 дни: денят от седмицата под всеки стълб. 30 дни: датата под всеки седми, като последният е днес.
+        // 7 days: the weekday under each bar. 30 days: the date under every seventh, the last one being today.
         val labelFormat = DateTimeFormatter.ofPattern(
             DateFormat.getBestDateTimePattern(locale, if (statsDays <= 7) "EEE" else "dMMM"), locale,
         )

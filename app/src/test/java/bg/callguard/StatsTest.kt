@@ -24,9 +24,9 @@ class StatsTest {
         assertEquals(4, s.total)
         assertEquals(listOf(2, 1, 0, 1), s.lastDays(today = 103, count = 4))
         assertEquals(listOf("FOREIGN" to 2, "BLACKLIST" to 1, "HIDDEN" to 1), s.topReasons())
-        // Скритите не са държава; националният формат е от избраната държава.
+        // Hidden numbers are not a country; the national format belongs to the selected country.
         assertEquals(listOf("GB" to 2, "BG" to 1), s.topCountries(5))
-        // Един и същ номер в различни формати се брои заедно; скритият не е в списъка.
+        // The same number in different formats is counted together; the hidden one is not in the list.
         assertEquals(listOf("+447700900123" to 2, "+359888123456" to 1), s.topNumbers(5))
     }
 
@@ -47,7 +47,7 @@ class StatsTest {
             .block("+447700900123", Reason.FOREIGN, day = 1)
             .block("+447700900123", Reason.FOREIGN, day = 1L + Stats.KEEP_DAYS)
         assertEquals(setOf(1L + Stats.KEEP_DAYS), s.days.keys)
-        // Общите броячи не се губят с дните.
+        // The total counters are not lost along with the days.
         assertEquals(2, s.total)
     }
 
@@ -56,7 +56,7 @@ class StatsTest {
         for (i in 1..Stats.KEEP_NUMBERS) s = s.block("+4477009${i.toString().padStart(5, '0')}", Reason.FOREIGN, day = 2, time = 2000L + i)
         assertEquals(Stats.KEEP_NUMBERS, s.numbers.size)
         assertTrue("+447700900000" in s.numbers)
-        // Най-старият от еднократните е отпаднал, най-новият е останал.
+        // The oldest of the one-off numbers was dropped, the newest stayed.
         assertTrue("+447700900001" !in s.numbers)
         assertTrue("+4477009${Stats.KEEP_NUMBERS.toString().padStart(5, '0')}" in s.numbers)
     }

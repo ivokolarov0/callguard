@@ -43,7 +43,7 @@ class NotifierTest {
 
     @Test
     fun pendingAlarmIsKeptInsideItsWindow() {
-        // Приложението е отворено в 20:05, а алармата за 20:00 още не е звъннала: не я отлагаме за утре.
+        // The app is opened at 20:05 and the 20:00 alarm has not fired yet: we do not postpone it to tomorrow.
         val planned = at(2026, 12, 12, 20, 0)
         assertEquals(planned, Notifier.plan(planned, 20 * 60, at(2026, 12, 12, 20, 5)))
     }
@@ -56,7 +56,7 @@ class NotifierTest {
 
     @Test
     fun missedAlarmFiresNow() {
-        // Телефонът е бил изключен по време на обобщението: показваме го веднага след включването.
+        // The phone was off at summary time: we show it right after it is turned on.
         val now = at(2026, 12, 14, 8, 0)
         assertEquals(now, Notifier.plan(at(2026, 12, 12, 20, 0), 20 * 60, now))
     }
@@ -70,7 +70,7 @@ class NotifierTest {
 
     @Test
     fun crossesMonthAndDaylightSaving() {
-        // В нощта на 25 срещу 26 октомври 2026 часовникът в София се връща с час назад.
+        // On the night of 25 to 26 October 2026 the clock in Sofia goes back one hour.
         assertEquals(at(2026, 10, 26, 20, 0), Notifier.nextTime(20 * 60, at(2026, 10, 25, 21, 0)))
         assertEquals(at(2027, 1, 1, 7, 0), Notifier.nextTime(7 * 60, at(2026, 12, 31, 23, 0)))
     }

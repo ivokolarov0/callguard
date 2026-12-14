@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Светла тема. Тъмната е в values-night/colors.xml със същите имена. -->
+<!-- Light theme. The dark one is in values-night/colors.xml with the same names. -->
 <resources>
     <color name="ic_bg">#1E5631</color>
 

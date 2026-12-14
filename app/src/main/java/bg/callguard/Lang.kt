@@ -6,9 +6,9 @@ import android.content.res.Configuration
 import java.util.Locale
 
 /**
- * Езикът на приложението. По подразбиране е английски, дори когато телефонът е на български;
- * потребителят го сменя от бутона горе вдясно. Изборът се пази в SharedPreferences и се
- * прилага във всяка Activity през attachBaseContext.
+ * The app's language. English by default, even when the phone is set to Bulgarian; the user
+ * changes it with the button at the top right. The choice is kept in SharedPreferences and
+ * applied to every Activity through attachBaseContext.
  */
 object Lang {
     const val EN = "en"
@@ -23,7 +23,7 @@ object Lang {
 
     fun set(activity: Activity, tag: String) {
         if (tag == current(activity)) return
-        // commit, за да е записано, преди recreate() да прочете езика наново.
+        // commit, so it is saved before recreate() reads the language again.
         activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, tag).commit()
         activity.recreate()
     }

@@ -8,7 +8,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
 
-/** Прост стълбовиден график без библиотека: един стълб на ден, надпис под някои от стълбовете. */
+/** A simple bar chart without a library: one bar per day, a label under some of the bars. */
 class BarChartView(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
 
     private var values: List<Int> = emptyList()
@@ -26,8 +26,8 @@ class BarChartView(context: Context, attrs: AttributeSet? = null) : View(context
     private val rect = RectF()
 
     /**
-     * @param labels надпис под всеки стълб (null = без надпис), същата дължина като [values].
-     * @param showValues броят над всеки ненулев стълб; само когато стълбовете са малко и широки.
+     * @param labels the label under each bar (null = no label), the same length as [values].
+     * @param showValues the count above each non-zero bar; only when the bars are few and wide.
      */
     fun setData(values: List<Int>, labels: List<String?>, showValues: Boolean) {
         this.values = values
@@ -59,12 +59,12 @@ class BarChartView(context: Context, attrs: AttributeSet? = null) : View(context
                 val h = ((bottom - top) * v / max).coerceAtLeast(minBar)
                 rect.set(cx - barWidth / 2, bottom - h, cx + barWidth / 2, bottom)
                 canvas.drawRoundRect(rect, radius, radius, barPaint)
-                // Долните ъгли остават прави: стълбът стои на основата.
+                // The bottom corners stay square: the bar stands on the baseline.
                 if (h > radius) canvas.drawRect(rect.left, bottom - radius, rect.right, bottom, barPaint)
                 if (showValues) canvas.drawText(v.toString(), cx, bottom - h - 4 * density, textPaint)
             }
             labels.getOrNull(i)?.let { label ->
-                // Надписът под крайния стълб може да е по-широк от него: не го оставяме да излезе от изгледа.
+                // The label under an edge bar can be wider than the bar: keep it from leaving the view.
                 val half = textPaint.measureText(label) / 2
                 val x = if (right - left > 2 * half) cx.coerceIn(left + half, right - half) else cx
                 canvas.drawText(label, x, height - paddingBottom - textPaint.descent(), textPaint)

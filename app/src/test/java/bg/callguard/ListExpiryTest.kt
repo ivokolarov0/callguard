@@ -7,7 +7,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Временните записи в белия и черния списък. */
+/** Temporary entries in the whitelist and blacklist. */
 class ListExpiryTest {
 
     private val bg = Countries.DEFAULT
@@ -22,7 +22,7 @@ class ListExpiryTest {
         val lists = NumberLists().with(white = true, pattern = "+447700900123", until = now + hour)
         assertEquals(Reason.WHITELIST, decide("+447700900123", lists, now).reason)
         assertEquals(Reason.WHITELIST, decide("+447700900123", lists, now + hour - 1).reason)
-        // Точно в края записът вече не важи и номерът е пак просто чужд.
+        // Exactly at the end the entry no longer applies and the number is just foreign again.
         assertEquals(Reason.FOREIGN, decide("+447700900123", lists, now + hour).reason)
         assertEquals(Reason.FOREIGN, decide("+447700900123", lists, now + 2 * hour).reason)
     }
@@ -41,7 +41,7 @@ class ListExpiryTest {
     }
 
     @Test fun expiredMoreSpecificEntryLetsTheBroaderOneDecide() {
-        // Шофьорът е пуснат за час, а цялата държава е блокирана завинаги.
+        // The driver is allowed for an hour, while the whole country is blocked forever.
         val lists = NumberLists(black = setOf("+44*")).with(white = true, pattern = "+447700900123", until = now + hour)
         assertTrue(decide("+447700900123", lists, now).allow)
         assertEquals(Reason.BLACKLIST, decide("+447700900123", lists, now + hour).reason)
@@ -86,7 +86,7 @@ class ListExpiryTest {
         val permanent = temporary.with(white = true, pattern = "+44*")
         assertTrue(permanent.expires.isEmpty())
         assertEquals(setOf("+44*"), permanent.active(Long.MAX_VALUE).white)
-        // Преместването в другия списък пази новия край, не стария.
+        // Moving to the other list keeps the new end, not the old one.
         val moved = permanent.with(white = false, pattern = "+44*", until = now + 3 * hour)
         assertTrue(moved.white.isEmpty())
         assertEquals(setOf("+44*"), moved.black)
@@ -114,7 +114,7 @@ class ListExpiryTest {
     }
 
     @Test fun oldListsWithoutEndsStayPermanent() {
-        // Версиите преди временните записи нямат такъв ключ: всичко в списъците е завинаги.
+        // Versions before temporary entries have no such key: everything in the lists is forever.
         assertTrue(NumberLists.parseExpires(null).isEmpty())
         val lists = NumberLists(white = setOf("+359888123456"), black = setOf("+44*"), expires = NumberLists.parseExpires(null))
         assertSame(lists, lists.active(Long.MAX_VALUE))
@@ -133,7 +133,7 @@ class ListExpiryTest {
         assertEquals(TimeLeft(2, TimeLeft.Unit.MINUTES), TimeLeft.of(now + minute + 1, now))
         assertEquals(TimeLeft(2, TimeLeft.Unit.HOURS), TimeLeft.of(now + hour + 1, now))
         assertEquals(TimeLeft(23, TimeLeft.Unit.HOURS), TimeLeft.of(now + 23 * hour, now))
-        // Запис "за 1 ден" показва "1 ден", а не "24 часа".
+        // An entry "for 1 day" shows "1 day", not "24 hours".
         assertEquals(TimeLeft(1, TimeLeft.Unit.DAYS), TimeLeft.of(now + 23 * hour + 1, now))
         assertEquals(TimeLeft(1, TimeLeft.Unit.DAYS), TimeLeft.of(now + 24 * hour, now))
         assertEquals(TimeLeft(2, TimeLeft.Unit.DAYS), TimeLeft.of(now + 48 * hour, now))
@@ -148,15 +148,15 @@ class ListExpiryTest {
         fun check(until: Long, at: Long) {
             val next = TimeLeft.nextChange(until, at)
             assertTrue(next > at && next <= until)
-            // До мига на смяната текстът е същият, а в него вече е друг (или записът е изтекъл).
+            // Up to the instant of the change the text is the same, and at it the text differs (or the entry has expired).
             assertEquals(TimeLeft.of(until, at), TimeLeft.of(until, next - 1))
             if (next < until) assertTrue(TimeLeft.of(until, at) != TimeLeft.of(until, next))
         }
         for (left in listOf(1L, minute, minute + 1, 59 * minute + 30_000, hour, hour + 1, 5 * hour + 7, 23 * hour,
             23 * hour + 1, day, day + 1, 7 * day, 30 * day)) check(now + left, now)
-        // 30 дни: следващата смяна е след ден, а не след минута.
+        // 30 days: the next change is a day away, not a minute.
         assertEquals(now + day, TimeLeft.nextChange(now + 30 * day, now))
-        // 1 ден: "1 ден" стои до 23 часа, после "23 часа".
+        // 1 day: "1 day" stays until 23 hours are left, then "23 hours".
         assertEquals(now + hour, TimeLeft.nextChange(now + day, now))
         assertEquals(now + minute, TimeLeft.nextChange(now + hour, now))
         assertEquals(now, TimeLeft.nextChange(now - 1, now))

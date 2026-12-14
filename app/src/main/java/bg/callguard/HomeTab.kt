@@ -16,8 +16,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Раздел "Начало": състоянието на защитата и паузата и твоите списъци ([ListsSection]). Броят на
- * блокираните обаждания в картата отваря списъка им в "Последни" ([RecentTab]).
+ * The "Home" tab: the state of protection and the pause, and your lists ([ListsSection]). The count of
+ * blocked calls on the card opens their list in "Recent" ([RecentTab]).
  */
 class HomeTab(private val a: MainActivity) {
 
@@ -31,17 +31,17 @@ class HomeTab(private val a: MainActivity) {
     private val blockedCount: TextView = a.findViewById(R.id.blockedCount)
     private var logListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var pauseListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
-    /** Паузата за час свършва сама, без запис в настройките: тогава картата се опреснява оттук. */
+    /** The one-hour pause ends by itself, without a settings write: the card is refreshed from here then. */
     private val pauseEnded = Runnable { a.pauseChanged() }
-    /** Графиците почват и свършват без запис в настройките: докато екранът е отворен, проверяваме всяка минута. */
+    /** Schedules start and end without a settings write: while the screen is open, we check every minute. */
     private val scheduleTick = Runnable { a.scheduleTick() }
-    /** Смяна на часа или часовата зона може да включи или изключи график. */
+    /** A change of time or time zone can turn a schedule on or off. */
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = a.scheduleTick()
     }
 
     init {
-        // Без ролята бутонът я иска, а с нея (тогава се вижда само при пауза) включва защитата отново.
+        // Without the role the button requests it; with it (then only visible while paused) it turns protection back on.
         enableButton.setOnClickListener { if (a.hasRole()) Protection.resume(a) else a.requestRole() }
         pauseButton.setOnClickListener { choosePause() }
         blockedCount.setOnClickListener { a.showBlockedCalls() }
@@ -68,10 +68,10 @@ class HomeTab(private val a: MainActivity) {
         a.unregisterReceiver(timeReceiver)
     }
 
-    // --- Състояние -------------------------------------------------------------------------
+    // --- Status ----------------------------------------------------------------------------
 
     fun refreshStatus() {
-        // Защитата работи, щом CallGuard има ролята: списъците и скритите номера не зависят от филтъра по държава.
+        // Protection works as long as CallGuard holds the role: the lists and hidden numbers do not depend on the country filter.
         val role = a.hasRole()
         val until = if (role) store.pausedUntil else 0L
         val on = role && until == 0L
@@ -108,15 +108,15 @@ class HomeTab(private val a: MainActivity) {
         }
         statusCard.removeCallbacks(scheduleTick)
         if (schedules.isNotEmpty()) {
-            // Малко след началото на следващата минута: графиците са с точност до минута.
+            // Just after the start of the next minute: schedules are accurate to the minute.
             val now = System.currentTimeMillis()
             statusCard.postDelayed(scheduleTick, MINUTE_MS - now % MINUTE_MS + 500)
         }
     }
 
     /**
-     * "До 07:00 звънят само…" с истинския край на режима: при цял ден или графици един след друг той
-     * не е краят на един график. Ако е друг ден, с деня ("До пн 00:00"); ако не свършва, без час.
+     * "Until 07:00 only … ring" with the mode's real end: for a whole day or back-to-back schedules it
+     * is not the end of a single schedule. On another day, with the day ("Until Mon 00:00"); if it never ends, no time.
      */
     private fun scheduleStatus(schedules: List<Schedule>, mode: ScheduleMode): String {
         val now = LocalDateTime.now()
@@ -131,7 +131,7 @@ class HomeTab(private val a: MainActivity) {
         val time = if (until.toLocalDate() == now.toLocalDate()) {
             formatTime(a, until.hour * 60 + until.minute)
         } else {
-            // Скелет с деня и часа по формата на телефона (12/24 часа).
+            // A skeleton with the day and time in the phone's format (12/24 hours).
             val skeleton = "EEE" + if (DateFormat.is24HourFormat(a)) "Hmm" else "hmm"
             until.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(a.appLocale(), skeleton), a.appLocale()))
         }
@@ -151,16 +151,16 @@ class HomeTab(private val a: MainActivity) {
             .setTitle(R.string.pause_title)
             .setItems(labels) { _, which ->
                 val until = if (which == 0) System.currentTimeMillis() + Protection.QUICK_PAUSE_MS else Protection.FOREVER
-                // Екранът се опреснява от слушателя на паузата (onResume), както при "Включи отново".
+                // The screen is refreshed by the pause listener (onResume), as with "Turn back on".
                 Protection.pause(a, until)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
-    // --- Брой блокирани --------------------------------------------------------------------
+    // --- Blocked count ---------------------------------------------------------------------
 
-    /** "12 блокирани обаждания ›": общият брояч се чете във фонова нишка. */
+    /** "12 calls blocked ›": the total counter is read on a background thread. */
     private fun refreshCount() {
         a.load({ store.totalBlocked() }) { total ->
             blockedCount.text = if (total == 0L) {
@@ -169,7 +169,7 @@ class HomeTab(private val a: MainActivity) {
                 val n = total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 a.resources.getQuantityString(R.plurals.blocked_count, n, n)
             } + " ›"
-            // TalkBack казва къде води натискането, а не само броя.
+            // TalkBack says where a tap leads, not just the count.
             blockedCount.contentDescription = a.getString(R.string.blocked_count_open, blockedCount.text.removeSuffix(" ›"))
         }
     }

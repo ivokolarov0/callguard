@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ред в "Последни обаждания": натискането на реда дава избор, бутонът блокира веднага. -->
+<!-- A row in "Recent calls": tapping the row offers a choice, the button blocks right away. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

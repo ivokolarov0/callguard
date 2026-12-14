@@ -13,15 +13,15 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * Настройки в SharedPreferences, лог на последните [MAX] блокирани обаждания във файл и
- * статистика ([Stats]) в отделен файл, която не се трие заедно с лога. Пуснатите обаждания, които
- * могат да се блокират оттам, са в трети файл ([recent]).
+ * Settings in SharedPreferences, a log of the last [MAX] blocked calls in a file, and
+ * statistics ([Stats]) in a separate file that is not wiped together with the log. Allowed calls,
+ * which can be blocked from there, are in a third file ([recent]).
  */
 class Store(context: Context) {
 
     /**
-     * [pattern]: записът от черния списък, заради който е блокирано обаждането, за да се покаже
-     * бележката точно на него. Празен при другите причини и в записите отпреди бележките.
+     * [pattern]: the blacklist entry that blocked the call, so that exactly its note is shown.
+     * Empty for other reasons and in entries from before notes existed.
      */
     data class Entry(val time: Long, val number: String, val reason: String, val pattern: String = "")
 
@@ -34,8 +34,8 @@ class Store(context: Context) {
     var settings: Settings
         get() = Settings(
             enabled = prefs.getBoolean(K_ENABLED, true),
-            // Без запис: включено само ако достъпът до контактите вече е даден (стари версии го
-            // искаха при старт), иначе изключено. Нова инсталация не пита за контактите сама.
+            // Not stored: on only if contacts access was already granted (old versions asked for it
+            // on launch), otherwise off. A fresh install does not ask for contacts on its own.
             allowContacts = prefs.getBoolean(K_CONTACTS, Contacts.canRead(app)),
             allowHidden = prefs.getBoolean(K_HIDDEN, true),
             home = home(),
@@ -56,8 +56,8 @@ class Store(context: Context) {
         }
 
     /**
-     * Избраната държава. Първия път се определя и записва: при обновяване от версия без избор на
-     * държава остава България (така работеше дотогава), а при нова инсталация се взима от SIM картата.
+     * The selected country. Determined and stored the first time: on an update from a version without a
+     * country choice it stays Bulgaria (how it worked until then), and on a fresh install it comes from the SIM card.
      */
     private fun home(): Country = synchronized(LOCK) {
         Countries.byIso(prefs.getString(K_COUNTRY, null))?.let { return it }
@@ -74,19 +74,19 @@ class Store(context: Context) {
         false
     }
 
-    /** SIM картата, после мрежата, после регионът на телефона. За тях не трябва разрешение. */
+    /** The SIM card, then the network, then the phone's region. None of them needs a permission. */
     private fun detectCountry(): Country {
         val tm = app.getSystemService(TelephonyManager::class.java)
         val candidates = listOf(tm?.simCountryIso, tm?.networkCountryIso, Locale.getDefault().country)
         return candidates.firstNotNullOfOrNull { Countries.byIso(it) } ?: Countries.DEFAULT
     }
 
-    /** Известия за блокираните обаждания. По подразбиране няма: тихото блокиране е идеята на приложението. */
+    /** Notifications for blocked calls. None by default: silent blocking is the point of the app. */
     var notifyMode: NotifyMode
         get() = NotifyMode.entries.firstOrNull { it.name == prefs.getString(K_NOTIFY, null) } ?: NotifyMode.OFF
         set(value) = synchronized(LOCK) {
             val edit = prefs.edit().putString(K_NOTIFY, value.name)
-            // Първото обобщение брои само обажданията след включването, не всички досега.
+            // The first summary counts only calls after it was turned on, not all calls so far.
             if (value == NotifyMode.DAILY && notifyMode != NotifyMode.DAILY) {
                 edit.putLong(K_SUMMARY_BASE, totalBlocked())
                     .putLong(K_SUMMARY_SINCE, System.currentTimeMillis())
@@ -95,17 +95,17 @@ class Store(context: Context) {
             edit.apply()
         }
 
-    /** Какво става с блокираното обаждане. По подразбиране се отхвърля, както преди тази настройка. */
+    /** What happens to a blocked call. Rejected by default, as before this setting existed. */
     var blockAction: BlockAction
         get() = BlockAction.entries.firstOrNull { it.name == prefs.getString(K_BLOCK_ACTION, null) } ?: BlockAction.REJECT
         set(value) = prefs.edit().putString(K_BLOCK_ACTION, value.name).apply()
 
     /**
-     * До кога е на пауза защитата ([Protection]): 0 = не е, [Protection.FOREVER] = докато не се
-     * включи наново. Изтеклата пауза се чете като 0, затова за края ѝ не трябва аларма.
+     * Until when protection is paused ([Protection]): 0 = not paused, [Protection.FOREVER] = until it is
+     * turned back on. An expired pause reads as 0, so its end needs no alarm.
      *
-     * Краят е по часовника на телефона. Ако часовникът се върне назад, паузата би се удължила, затова
-     * се скъсява до [Protection.MAX_TIMED_PAUSE_MS] от сега: по-дълга пауза с край не се задава.
+     * The end is by the phone's clock. If the clock is set back the pause would get longer, so it is
+     * shortened to [Protection.MAX_TIMED_PAUSE_MS] from now: a longer pause with an end is never set.
      */
     var pausedUntil: Long
         get() = synchronized(LOCK) {
@@ -124,29 +124,29 @@ class Store(context: Context) {
         set(value) = prefs.edit().putLong(K_PAUSED_UNTIL, value).apply()
 
     /**
-     * Графиците с по-строги правила. Не трябва аларма: активните се смятат при всяко обаждане по
-     * местния час ([LocalDateTime.now]), затова смяната на часа или часовата зона не ги обърква.
+     * The schedules with stricter rules. No alarm is needed: the active ones are worked out on every call from
+     * local time ([LocalDateTime.now]), so a change of time or time zone does not confuse them.
      */
     var schedules: List<Schedule>
         get() = Schedules.parse(prefs.getString(K_SCHEDULES, null))
         set(value) = prefs.edit().putString(K_SCHEDULES, Schedules.serialize(value)).apply()
 
-    /** Отвореният екран следи паузата: плочката в бързите настройки я сменя и над него. */
+    /** The open screen watches the pause: the quick settings tile can change it on top of the screen. */
     fun onPauseChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_PAUSED_UNTIL) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
 
-    /** Блокираните днес, по статистиката: нулира се с нея ([resetStats]), но не и с [clear]. */
+    /** Blocked today, from the statistics: reset with them ([resetStats]), but not by [clear]. */
     fun blockedToday(): Int = stats().days[day(System.currentTimeMillis())] ?: 0
 
-    /** Часът на дневното обобщение, в минути от полунощ (местно време). */
+    /** The time of the daily summary, in minutes since midnight (local time). */
     var summaryMinutes: Int
         get() = prefs.getInt(K_SUMMARY_TIME, DEFAULT_SUMMARY_MINUTES).coerceIn(0, 24 * 60 - 1)
         set(value) = prefs.edit().putInt(K_SUMMARY_TIME, value).remove(K_SUMMARY_NEXT).apply()
 
-    /** Кога е насрочена следващата аларма за обобщението (0 = не е). Пази се, за да не се отлага без нужда. */
+    /** When the next summary alarm is scheduled (0 = not scheduled). Stored so it is not postponed needlessly. */
     var summaryNext: Long
         get() = prefs.getLong(K_SUMMARY_NEXT, 0)
         set(value) = prefs.edit().putLong(K_SUMMARY_NEXT, value).apply()
@@ -154,9 +154,9 @@ class Store(context: Context) {
     data class Summary(val count: Long, val since: Long)
 
     /**
-     * Колко обаждания са блокирани от последното обобщение (или от включването му) насам и от кога;
-     * после броенето започва отначало. Брои се по общия брояч, затова не зависи от изчистването на лога.
-     * С commit(): вика се от фонова нишка, а процесът може да бъде спрян веднага след това.
+     * How many calls were blocked since the last summary (or since it was turned on), and since when;
+     * then counting starts over. It uses the total counter, so it does not depend on clearing the log.
+     * Uses commit(): it is called from a background thread, and the process may be stopped right after.
      */
     @SuppressLint("ApplySharedPref")
     fun takeSummary(now: Long = System.currentTimeMillis()): Summary = synchronized(LOCK) {
@@ -168,8 +168,8 @@ class Store(context: Context) {
     }
 
     /**
-     * Списъците без изтеклите временни записи. Изтеклите се трият тук, при първото четене след края им,
-     * затова за края не трябва аларма. Решението ([NumberRules.decide]) пак ги пропуска само.
+     * The lists without expired temporary entries. Expired ones are deleted here, on the first read after
+     * they end, so no alarm is needed for the end. The decision ([NumberRules.decide]) skips them on its own anyway.
      */
     fun lists(now: Long = System.currentTimeMillis()): NumberLists = synchronized(LOCK) {
         val all = readLists()
@@ -179,9 +179,9 @@ class Store(context: Context) {
     }
 
     /**
-     * Добавя записа в единия списък и го маха от другия, ако е бил там. [until] = 0: постоянен запис,
-     * иначе мигът, в който изтича. С [note] = null бележката остава досегашната, ако записът вече е
-     * бил в някой списък.
+     * Adds the entry to one list and removes it from the other if it was there. [until] = 0: a permanent
+     * entry, otherwise the instant it expires. With [note] = null the note stays as it was, if the entry
+     * was already in a list.
      */
     fun addToList(white: Boolean, pattern: String, until: Long = 0, note: String? = null) = synchronized(LOCK) {
         writeLists(lists().with(white, pattern, until, note))
@@ -192,8 +192,8 @@ class Store(context: Context) {
     }
 
     /**
-     * Бележката на записа, в който от двата списъка да е сега (може да е преместен, докато диалогът е
-     * бил отворен). Празна бележка я маха. false, ако записът вече не е в списъците.
+     * The note of the entry, in whichever of the two lists it is now (it may have moved while the dialog
+     * was open). An empty note removes it. false if the entry is no longer in the lists.
      */
     fun setNote(pattern: String, note: String): Boolean = synchronized(LOCK) {
         val lists = lists()
@@ -205,10 +205,10 @@ class Store(context: Context) {
     data class ImportResult(val added: Int, val removed: Int, val total: Int)
 
     /**
-     * Внася записите от файл ([ListsFile]): добавя ги към сегашните или ги заменя с тях. Четенето и
-     * записът са под един и същ [LOCK], за да не се загуби номер, добавен междувременно (напр. от
-     * известие). null, ако след внасянето записите биха станали повече от [ListsFile.MAX_ENTRIES]:
-     * тогава нищо не се пипа.
+     * Imports the entries from a file ([ListsFile]): adds them to the current ones or replaces those. The
+     * read and the write are under the same [LOCK], so a number added in the meantime (e.g. from a
+     * notification) is not lost. null if the import would leave more than [ListsFile.MAX_ENTRIES] entries:
+     * then nothing is touched.
      */
     fun importLists(imported: NumberLists, replace: Boolean): ImportResult? = synchronized(LOCK) {
         val current = lists()
@@ -220,9 +220,9 @@ class Store(context: Context) {
     }
 
     /**
-     * Белият и черният списък са два StringSet-а, както преди временните записи, а краят на временните
-     * и бележките са в отделни ([K_EXPIRES], [K_NOTES]). Затова списъците от по-старите версии се
-     * четат без преобразуване, а по-стара версия чете списъците от тази (без края и бележките).
+     * The whitelist and blacklist are two StringSets, as before temporary entries existed, and the ends of
+     * temporary entries and the notes are in separate ones ([K_EXPIRES], [K_NOTES]). So lists from older
+     * versions are read without conversion, and an older version reads this one's lists (without ends and notes).
      */
     private fun readLists() = NumberLists(
         white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
@@ -231,9 +231,9 @@ class Store(context: Context) {
         notes = NumberLists.parseNotes(prefs.getStringSet(K_NOTES, null)),
     )
 
-    /** Всички наведнъж, за да не се види бял списък без края на временните му записи или без бележките. */
+    /** All at once, so a whitelist is never seen without the ends of its temporary entries or without the notes. */
     private fun writeLists(lists: NumberLists) {
-        // Наборите от getStringSet не бива да се променят, затова се записват копия.
+        // Sets from getStringSet must not be modified, so copies are written.
         prefs.edit()
             .putStringSet(K_WHITE, HashSet(lists.white))
             .putStringSet(K_BLACK, HashSet(lists.black))
@@ -243,20 +243,20 @@ class Store(context: Context) {
     }
 
     /**
-     * Записва обаждането в лога. С [count] = false (заглушено от график, [Reason.SCHEDULE_SILENCED])
-     * то не влиза в статистиката и общия брояч, а от тях и в уиджета и дневното обобщение.
-     * [pattern]: записът от черния списък, заради който е блокирано ([Entry.pattern]).
+     * Writes the call to the log. With [count] = false (silenced by a schedule, [Reason.SCHEDULE_SILENCED])
+     * it is left out of the statistics and the total counter, and so out of the widget and the daily summary.
+     * [pattern]: the blacklist entry that blocked it ([Entry.pattern]).
      */
     fun addBlocked(number: String, reason: String, count: Boolean = true, pattern: String = "") = synchronized(LOCK) {
         val before = read()
         val total = totalOr(counted(before)) + if (count) 1 else 0
-        // Статистиката се зарежда преди записа в лога: ако файлът ѝ още липсва, тя се попълва от
-        // лога, без новото обаждане, което се добавя веднага след това. Грешка в нея не бива да
-        // спре лога, общия брояч и опресняването на екрана.
+        // The statistics load before the log write: if their file is still missing, they are filled from
+        // the log without the new call, which is added right after. An error in them must not stop
+        // the log, the total counter or the screen refresh.
         val stats = statsStep { readStats(before) }
         val entry = Entry(System.currentTimeMillis(), number, reason, pattern)
         val entries = (before + entry).takeLast(MAX)
-        // Четвъртата колона (записът от списъка) старите версии не четат, затова не им пречи.
+        // Old versions do not read the fourth column (the list entry), so it does not bother them.
         writeAtomic(logFile, entries.joinToString("") { e ->
             val extra = if (e.pattern.isEmpty()) "" else "\t${clean(e.pattern)}"
             "${e.time}\t${clean(e.number)}\t${clean(e.reason)}$extra\n"
@@ -266,7 +266,7 @@ class Store(context: Context) {
         touchLog()
     }
 
-    /** Записите в лога, които се броят: без заглушените от график. */
+    /** The log entries that count: without those silenced by a schedule. */
     private fun counted(log: List<Entry>): Int = log.count { it.reason != Reason.SCHEDULE_SILENCED.name }
 
     private fun <T> statsStep(block: () -> T): T? = try {
@@ -276,19 +276,19 @@ class Store(context: Context) {
         null
     }
 
-    /** Броячите за екрана "Статистика". Не се нулират от [clear], а само от [resetStats]. */
+    /** The counters for the "Statistics" screen. Not reset by [clear], only by [resetStats]. */
     fun stats(): Stats = synchronized(LOCK) { readStats(null) }
 
-    /** Нулира статистиката. Логът и общият брояч остават. */
+    /** Resets the statistics. The log and the total counter stay. */
     fun resetStats() = synchronized(LOCK) {
         writeStats(Stats(System.currentTimeMillis()))
         touchLog()
     }
 
     /**
-     * Първия път (след обновяване от версия без статистика) броячите се попълват от записите в лога,
-     * за да не започва екранът празен. После файлът винаги съществува, дори след [resetStats].
-     * Повреден файл не се презаписва направо: остава копие в stats.txt.bad.
+     * The first time (after an update from a version without statistics) the counters are filled from the
+     * log entries, so the screen does not start empty. After that the file always exists, even after [resetStats].
+     * A corrupt file is not simply overwritten: a copy is kept in stats.txt.bad.
      */
     private fun readStats(log: List<Entry>?): Stats {
         if (statsFile.exists()) {
@@ -311,7 +311,7 @@ class Store(context: Context) {
 
     private fun writeStats(stats: Stats) = writeAtomic(statsFile, stats.serialize())
 
-    /** Записва във временен файл и го преименува. Ако преименуването не успее, опитва пак след изтриване. */
+    /** Writes to a temporary file and renames it. If the rename fails, it tries again after deleting. */
     private fun writeAtomic(file: File, text: String) {
         val tmp = File(file.path + ".tmp")
         tmp.writeText(text)
@@ -320,24 +320,24 @@ class Store(context: Context) {
         if (!tmp.renameTo(file)) throw IOException("could not rename $tmp to $file")
     }
 
-    /** Колко обаждания са блокирани общо. Не се ограничава до [MAX] и не се нулира от [clear]. */
+    /** How many calls have been blocked in total. Not limited to [MAX] and not reset by [clear]. */
     fun totalBlocked(): Long = synchronized(LOCK) {
-        // Лога четем само при версии без брояч, иначе стига стойността в настройките.
+        // The log is read only for versions without a counter; otherwise the stored value is enough.
         if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else counted(read()).toLong()
     }
 
-    /** Версиите до 1.2 нямат брояч: тогава започваме от броя записи в лога. */
+    /** Versions up to 1.2 have no counter: then we start from the number of log entries. */
     private fun totalOr(logSize: Int): Long =
         if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else logSize.toLong()
 
-    /** Отворения екран се абонира тук, за да опресни списъка, щом се появи нов запис. */
+    /** The open screen subscribes here to refresh the list as soon as a new entry appears. */
     fun onLogChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_LOG_VERSION) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
 
-    /** Списъците може да се сменят и извън екрана: от бутона "Пускай този номер" в известие. */
+    /** The lists can also change outside the screen: from the "Allow this number" button in a notification. */
     fun onListsChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK || key == K_EXPIRES || key == K_NOTES) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
@@ -349,10 +349,10 @@ class Store(context: Context) {
 
     private fun touchLog() = prefs.edit().putLong(K_LOG_VERSION, System.nanoTime()).apply()
 
-    /** Най-новите първи. */
+    /** Newest first. */
     fun blocked(): List<Entry> = synchronized(LOCK) { read().asReversed() }
 
-    /** Изтрива списъка, но пази общия брояч и статистиката (записва ги, ако още ги няма). */
+    /** Deletes the list but keeps the total counter and the statistics (writing them if they do not exist yet). */
     fun clear() = synchronized(LOCK) {
         val log = read()
         prefs.edit().putLong(K_TOTAL, totalOr(counted(log))).apply()
@@ -362,8 +362,8 @@ class Store(context: Context) {
     }
 
     /**
-     * Пуснатото обаждане в "Последни обаждания" (последните [RECENT_MAX]), за да се блокира номерът
-     * с едно натискане. Като лога на блокираните: остава само на телефона и се трие с [clearRecent].
+     * An allowed call in "Recent calls" (the last [RECENT_MAX]), so the number can be blocked with one
+     * tap. Like the blocked calls log: it stays only on the phone and is wiped with [clearRecent].
      */
     fun addRecent(number: String, reason: String) = synchronized(LOCK) {
         val entries = (read(recentFile) + Entry(System.currentTimeMillis(), number, reason)).takeLast(RECENT_MAX)
@@ -371,7 +371,7 @@ class Store(context: Context) {
         touchRecent()
     }
 
-    /** Най-новите първи. */
+    /** Newest first. */
     fun recent(): List<Entry> = synchronized(LOCK) { read(recentFile).asReversed() }
 
     fun clearRecent() = synchronized(LOCK) {
@@ -379,7 +379,7 @@ class Store(context: Context) {
         touchRecent()
     }
 
-    /** Като [onLogChanged], но за "Последни обаждания": пуснатото обаждане не презарежда лога и статистиката. */
+    /** Like [onLogChanged], but for "Recent calls": an allowed call does not reload the log and the statistics. */
     fun onRecentChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_RECENT_VERSION) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
@@ -403,7 +403,7 @@ class Store(context: Context) {
         const val MAX = 200
         const val RECENT_MAX = 50
 
-        /** Денят от 1970-01-01 по местно време. */
+        /** The day since 1970-01-01 in local time. */
         fun day(time: Long): Long = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
         private const val TAG = "CallGuard"
@@ -436,7 +436,7 @@ class Store(context: Context) {
 enum class NotifyMode { OFF, EVERY_CALL, DAILY }
 
 /**
- * REJECT: обаждането се прекъсва и не звъни. SILENCE: телефонът го показва, без да звъни, обаждащият
- * се чува сигнал, докато не се откаже, а в списъка с обаждания то остава като пропуснато.
+ * REJECT: the call is cut off and does not ring. SILENCE: the phone shows it without ringing, the caller
+ * hears a ringing tone until they give up, and it stays in the call log as a missed call.
  */
 enum class BlockAction { REJECT, SILENCE }

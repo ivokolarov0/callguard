@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Раздел "Настройки": настройки, графици, проверка на номер. Списъците са в tab_home. -->
+<!-- The "Settings" tab: settings, schedules, number check. The lists are in tab_home. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/pageSettings"
     style="@style/TabPage"
@@ -7,7 +7,7 @@
 
     <LinearLayout style="@style/TabContent">
 
-        <!-- Настройки -->
+        <!-- Settings -->
         <LinearLayout
             style="@style/Card"
             android:layout_marginTop="8dp">
@@ -307,7 +307,7 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Графици: по-строги правила в определени часове -->
+        <!-- Schedules: stricter rules at set hours -->
         <LinearLayout style="@style/Card">
 
             <TextView
@@ -337,7 +337,7 @@
                 android:text="@string/schedule_add" />
         </LinearLayout>
 
-        <!-- Провери номер -->
+        <!-- Check a number -->
         <LinearLayout style="@style/Card">
 
             <TextView
