@@ -8,6 +8,7 @@ import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -18,7 +19,11 @@ import java.util.Locale
  */
 class Store(context: Context) {
 
-    data class Entry(val time: Long, val number: String, val reason: String)
+    /**
+     * [pattern]: записът от черния списък, заради който е блокирано обаждането, за да се покаже
+     * бележката точно на него. Празен при другите причини и в записите отпреди бележките.
+     */
+    data class Entry(val time: Long, val number: String, val reason: String, val pattern: String = "")
 
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("callguard", Context.MODE_PRIVATE)
@@ -37,6 +42,7 @@ class Store(context: Context) {
             showCountry = prefs.getBoolean(K_SHOW_COUNTRY, false),
             onlyContacts = prefs.getBoolean(K_ONLY_CONTACTS, false),
             paused = pausedUntil != 0L,
+            schedule = Schedules.modes(schedules, LocalDateTime.now()),
         )
         set(value) {
             prefs.edit()
@@ -117,6 +123,14 @@ class Store(context: Context) {
         }
         set(value) = prefs.edit().putLong(K_PAUSED_UNTIL, value).apply()
 
+    /**
+     * Графиците с по-строги правила. Не трябва аларма: активните се смятат при всяко обаждане по
+     * местния час ([LocalDateTime.now]), затова смяната на часа или часовата зона не ги обърква.
+     */
+    var schedules: List<Schedule>
+        get() = Schedules.parse(prefs.getString(K_SCHEDULES, null))
+        set(value) = prefs.edit().putString(K_SCHEDULES, Schedules.serialize(value)).apply()
+
     /** Отвореният екран следи паузата: плочката в бързите настройки я сменя и над него. */
     fun onPauseChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_PAUSED_UNTIL) listener() }
@@ -153,56 +167,107 @@ class Store(context: Context) {
         Summary((total - base).coerceAtLeast(0), since)
     }
 
-    fun lists(): NumberLists = NumberLists(
-        white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
-        black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
-    )
+    /**
+     * Списъците без изтеклите временни записи. Изтеклите се трият тук, при първото четене след края им,
+     * затова за края не трябва аларма. Решението ([NumberRules.decide]) пак ги пропуска само.
+     */
+    fun lists(now: Long = System.currentTimeMillis()): NumberLists = synchronized(LOCK) {
+        val all = readLists()
+        val active = all.active(now)
+        if (active !== all) writeLists(active)
+        active
+    }
 
-    /** Добавя записа в единия списък и го маха от другия, ако е бил там. */
-    fun addToList(white: Boolean, pattern: String) = synchronized(LOCK) {
-        val (key, otherKey) = if (white) K_WHITE to K_BLACK else K_BLACK to K_WHITE
-        // Наборът от getStringSet не бива да се променя, затова работим с копия.
-        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { add(pattern) }
-        val other = HashSet(prefs.getStringSet(otherKey, null) ?: emptySet()).apply { remove(pattern) }
-        prefs.edit().putStringSet(key, list).putStringSet(otherKey, other).apply()
+    /**
+     * Добавя записа в единия списък и го маха от другия, ако е бил там. [until] = 0: постоянен запис,
+     * иначе мигът, в който изтича. С [note] = null бележката остава досегашната, ако записът вече е
+     * бил в някой списък.
+     */
+    fun addToList(white: Boolean, pattern: String, until: Long = 0, note: String? = null) = synchronized(LOCK) {
+        writeLists(lists().with(white, pattern, until, note))
     }
 
     fun removeFromList(white: Boolean, pattern: String) = synchronized(LOCK) {
-        val key = if (white) K_WHITE else K_BLACK
-        val list = HashSet(prefs.getStringSet(key, null) ?: emptySet()).apply { remove(pattern) }
-        prefs.edit().putStringSet(key, list).apply()
+        writeLists(lists().without(white, pattern))
+    }
+
+    /**
+     * Бележката на записа, в който от двата списъка да е сега (може да е преместен, докато диалогът е
+     * бил отворен). Празна бележка я маха. false, ако записът вече не е в списъците.
+     */
+    fun setNote(pattern: String, note: String): Boolean = synchronized(LOCK) {
+        val lists = lists()
+        if (!lists.isListed(pattern)) return false
+        writeLists(lists.withNote(pattern, note))
+        true
     }
 
     data class ImportResult(val added: Int, val removed: Int, val total: Int)
 
     /**
-     * Внася записите от файл: добавя ги към сегашните или ги заменя с тях. Четенето и записът са под
-     * един и същ [LOCK], за да не се загуби номер, добавен междувременно (напр. от известие).
-     * null, ако след внасянето записите биха станали повече от [ListsFile.MAX_ENTRIES]: тогава нищо не се пипа.
+     * Внася записите от файл ([ListsFile]): добавя ги към сегашните или ги заменя с тях. Четенето и
+     * записът са под един и същ [LOCK], за да не се загуби номер, добавен междувременно (напр. от
+     * известие). null, ако след внасянето записите биха станали повече от [ListsFile.MAX_ENTRIES]:
+     * тогава нищо не се пипа.
      */
     fun importLists(imported: NumberLists, replace: Boolean): ImportResult? = synchronized(LOCK) {
         val current = lists()
         val result = if (replace) imported else ListsFile.merge(current, imported)
         val total = result.white.size + result.black.size
         if (total > ListsFile.MAX_ENTRIES) return null
-        prefs.edit().putStringSet(K_WHITE, HashSet(result.white)).putStringSet(K_BLACK, HashSet(result.black)).apply()
+        writeLists(result)
         ImportResult(ListsFile.added(current, imported), ListsFile.removed(current, result), total)
     }
 
-    fun addBlocked(number: String, reason: String) = synchronized(LOCK) {
+    /**
+     * Белият и черният списък са два StringSet-а, както преди временните записи, а краят на временните
+     * и бележките са в отделни ([K_EXPIRES], [K_NOTES]). Затова списъците от по-старите версии се
+     * четат без преобразуване, а по-стара версия чете списъците от тази (без края и бележките).
+     */
+    private fun readLists() = NumberLists(
+        white = prefs.getStringSet(K_WHITE, null)?.toSet() ?: emptySet(),
+        black = prefs.getStringSet(K_BLACK, null)?.toSet() ?: emptySet(),
+        expires = NumberLists.parseExpires(prefs.getStringSet(K_EXPIRES, null)),
+        notes = NumberLists.parseNotes(prefs.getStringSet(K_NOTES, null)),
+    )
+
+    /** Всички наведнъж, за да не се види бял списък без края на временните му записи или без бележките. */
+    private fun writeLists(lists: NumberLists) {
+        // Наборите от getStringSet не бива да се променят, затова се записват копия.
+        prefs.edit()
+            .putStringSet(K_WHITE, HashSet(lists.white))
+            .putStringSet(K_BLACK, HashSet(lists.black))
+            .putStringSet(K_EXPIRES, lists.serializeExpires())
+            .putStringSet(K_NOTES, lists.serializeNotes())
+            .apply()
+    }
+
+    /**
+     * Записва обаждането в лога. С [count] = false (заглушено от график, [Reason.SCHEDULE_SILENCED])
+     * то не влиза в статистиката и общия брояч, а от тях и в уиджета и дневното обобщение.
+     * [pattern]: записът от черния списък, заради който е блокирано ([Entry.pattern]).
+     */
+    fun addBlocked(number: String, reason: String, count: Boolean = true, pattern: String = "") = synchronized(LOCK) {
         val before = read()
-        val total = totalOr(before.size) + 1
+        val total = totalOr(counted(before)) + if (count) 1 else 0
         // Статистиката се зарежда преди записа в лога: ако файлът ѝ още липсва, тя се попълва от
         // лога, без новото обаждане, което се добавя веднага след това. Грешка в нея не бива да
         // спре лога, общия брояч и опресняването на екрана.
         val stats = statsStep { readStats(before) }
-        val entry = Entry(System.currentTimeMillis(), number, reason)
+        val entry = Entry(System.currentTimeMillis(), number, reason, pattern)
         val entries = (before + entry).takeLast(MAX)
-        writeAtomic(logFile, entries.joinToString("") { "${it.time}\t${clean(it.number)}\t${clean(it.reason)}\n" })
-        if (stats != null) statsStep { writeStats(stats.withEntry(entry, home())) }
+        // Четвъртата колона (записът от списъка) старите версии не четат, затова не им пречи.
+        writeAtomic(logFile, entries.joinToString("") { e ->
+            val extra = if (e.pattern.isEmpty()) "" else "\t${clean(e.pattern)}"
+            "${e.time}\t${clean(e.number)}\t${clean(e.reason)}$extra\n"
+        })
+        if (stats != null && count) statsStep { writeStats(stats.withEntry(entry, home())) }
         prefs.edit().putLong(K_TOTAL, total).apply()
         touchLog()
     }
+
+    /** Записите в лога, които се броят: без заглушените от график. */
+    private fun counted(log: List<Entry>): Int = log.count { it.reason != Reason.SCHEDULE_SILENCED.name }
 
     private fun <T> statsStep(block: () -> T): T? = try {
         block()
@@ -231,7 +296,7 @@ class Store(context: Context) {
             Log.w(TAG, "unreadable statistics file, keeping a copy and rebuilding from the log")
             statsFile.copyTo(File(statsFile.path + ".bad"), overwrite = true)
         }
-        val entries = log ?: read()
+        val entries = (log ?: read()).filter { it.reason != Reason.SCHEDULE_SILENCED.name }
         val home = home()
         val seeded = entries.fold(Stats(entries.firstOrNull()?.time ?: System.currentTimeMillis())) { s, e -> s.withEntry(e, home) }
         writeStats(seeded)
@@ -258,7 +323,7 @@ class Store(context: Context) {
     /** Колко обаждания са блокирани общо. Не се ограничава до [MAX] и не се нулира от [clear]. */
     fun totalBlocked(): Long = synchronized(LOCK) {
         // Лога четем само при версии без брояч, иначе стига стойността в настройките.
-        if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else read().size.toLong()
+        if (prefs.contains(K_TOTAL)) prefs.getLong(K_TOTAL, 0) else counted(read()).toLong()
     }
 
     /** Версиите до 1.2 нямат брояч: тогава започваме от броя записи в лога. */
@@ -274,7 +339,7 @@ class Store(context: Context) {
 
     /** Списъците може да се сменят и извън екрана: от бутона "Пускай този номер" в известие. */
     fun onListsChanged(listener: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
-        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK) listener() }
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == K_WHITE || key == K_BLACK || key == K_EXPIRES || key == K_NOTES) listener() }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
@@ -290,7 +355,7 @@ class Store(context: Context) {
     /** Изтрива списъка, но пази общия брояч и статистиката (записва ги, ако още ги няма). */
     fun clear() = synchronized(LOCK) {
         val log = read()
-        prefs.edit().putLong(K_TOTAL, totalOr(log.size)).apply()
+        prefs.edit().putLong(K_TOTAL, totalOr(counted(log))).apply()
         statsStep { readStats(log) }
         logFile.delete()
         touchLog()
@@ -328,7 +393,7 @@ class Store(context: Context) {
         return file.readLines().mapNotNull { line ->
             val p = line.split('\t')
             val time = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
-            if (p.size < 3) null else Entry(time, p[1], p[2])
+            if (p.size < 3) null else Entry(time, p[1], p[2], p.getOrNull(3).orEmpty())
         }
     }
 
@@ -354,9 +419,12 @@ class Store(context: Context) {
         private const val K_TOTAL = "total_blocked"
         private const val K_WHITE = "whitelist"
         private const val K_BLACK = "blacklist"
+        private const val K_EXPIRES = "list_expires"
+        private const val K_NOTES = "list_notes"
         private const val K_NOTIFY = "notify_mode"
         private const val K_BLOCK_ACTION = "block_action"
         private const val K_PAUSED_UNTIL = "paused_until"
+        private const val K_SCHEDULES = "schedules"
         private const val K_SUMMARY_TIME = "summary_minutes"
         private const val K_SUMMARY_BASE = "summary_base_total"
         private const val K_SUMMARY_SINCE = "summary_since"

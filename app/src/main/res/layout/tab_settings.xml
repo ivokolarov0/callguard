@@ -1,0 +1,506 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Раздел "Настройки": настройки, бял и черен списък, проверка на номер. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageSettings"
+    style="@style/TabPage"
+    android:visibility="gone">
+
+    <LinearLayout style="@style/TabContent">
+
+        <!-- Настройки -->
+        <LinearLayout
+            style="@style/Card"
+            android:layout_marginTop="8dp">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:layout_marginBottom="4dp"
+                android:text="@string/settings_title" />
+
+            <LinearLayout
+                android:id="@+id/rowCountry"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_country" />
+
+                    <TextView
+                        android:id="@+id/countryValue"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="no"
+                    android:text="@string/change"
+                    android:textColor="@color/primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowEnabled"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_enabled" />
+
+                    <TextView
+                        android:id="@+id/enabledDesc"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swEnabled"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowContacts"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_contacts" />
+
+                    <TextView
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_contacts_desc" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swContacts"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowOnlyContacts"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_only_contacts" />
+
+                    <TextView
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_only_contacts_desc" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swOnlyContacts"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/contactsHint"
+                style="@style/Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_hint"
+                android:padding="12dp"
+                android:text="@string/contacts_denied"
+                android:textColor="@color/on_warning_container"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/rowHidden"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_hidden" />
+
+                    <TextView
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_hidden_desc" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swHidden"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowShowCountry"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_show_country" />
+
+                    <TextView
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_show_country_desc" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/swShowCountry"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/notifyHint"
+                style="@style/Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_hint"
+                android:padding="12dp"
+                android:text="@string/notify_denied"
+                android:textColor="@color/on_warning_container"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/rowBlockAction"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_block_action" />
+
+                    <TextView
+                        android:id="@+id/blockActionValue"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="no"
+                    android:text="@string/change"
+                    android:textColor="@color/primary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/rowNotify"
+                style="@style/SwitchRow">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/Text.BodyMedium"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/setting_notify" />
+
+                    <TextView
+                        android:id="@+id/notifyValue"
+                        style="@style/Text.Caption"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:importantForAccessibility="no"
+                    android:text="@string/change"
+                    android:textColor="@color/primary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/blockedNotifyHint"
+                style="@style/Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_hint"
+                android:padding="12dp"
+                android:text="@string/notifications_denied"
+                android:textColor="@color/on_warning_container"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Графици: по-строги правила в определени часове -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="@string/schedules_title" />
+
+            <TextView
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/schedules_desc" />
+
+            <LinearLayout
+                android:id="@+id/schedulesBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/addSchedule"
+                style="@style/Btn.Text"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/schedule_add" />
+        </LinearLayout>
+
+        <!-- Бял и черен списък -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="@string/lists_title" />
+
+            <TextView
+                style="@style/Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/lists_desc" />
+
+            <EditText
+                android:id="@+id/listInput"
+                style="@style/Input"
+                android:layout_marginTop="14dp"
+                android:hint="@string/lists_hint" />
+
+            <EditText
+                android:id="@+id/listNote"
+                style="@style/Input"
+                android:layout_marginTop="10dp"
+                android:hint="@string/list_note_hint"
+                android:importantForAutofill="no"
+                android:inputType="textCapSentences"
+                android:maxLength="60" />
+
+            <!-- За колко време да важи новият запис: завинаги или до определен момент. -->
+            <Button
+                android:id="@+id/listDuration"
+                style="@style/Btn.Text"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="4dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/addAllow"
+                    style="@style/Btn.Allow"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/add_allow" />
+
+                <Button
+                    android:id="@+id/addBlock"
+                    style="@style/Btn.Block"
+                    android:layout_width="0dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:text="@string/add_block" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/addCountry"
+                style="@style/Btn.Text"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="4dp"
+                android:text="@string/add_country" />
+
+            <!-- Търсене по номер или бележка: само когато списъците станат дълги. -->
+            <EditText
+                android:id="@+id/listSearch"
+                style="@style/Input"
+                android:layout_marginTop="8dp"
+                android:hint="@string/list_search_hint"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/allowedTitle"
+                style="@style/ListTitle" />
+
+            <LinearLayout
+                android:id="@+id/allowedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/blockedTitle"
+                style="@style/ListTitle" />
+
+            <LinearLayout
+                android:id="@+id/blockedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <!-- Изнасяне и внасяне от файл (ListsTransfer): за нов телефон или нова инсталация -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/exportLists"
+                    style="@style/Btn.Text"
+                    android:layout_width="wrap_content"
+                    android:text="@string/lists_export" />
+
+                <Button
+                    android:id="@+id/importLists"
+                    style="@style/Btn.Text"
+                    android:layout_width="wrap_content"
+                    android:text="@string/lists_import" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Провери номер -->
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="@string/check_title" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/checkInput"
+                    style="@style/Input"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:hint="@string/check_hint" />
+
+                <Button
+                    android:id="@+id/checkButton"
+                    style="@style/Btn.Primary"
+                    android:layout_width="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:text="@string/check_button" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/checkResult"
+                style="@style/Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:padding="14dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/footer"
+            style="@style/Text.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center" />
+    </LinearLayout>
+</ScrollView>

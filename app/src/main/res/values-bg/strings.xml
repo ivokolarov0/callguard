@@ -34,6 +34,10 @@
         <item quantity="other">%d блокирани обаждания</item>
     </plurals>
 
+    <string name="tab_home">Начало</string>
+    <string name="tab_recent">Последни</string>
+    <string name="tab_settings">Настройки</string>
+
     <string name="settings_title">Настройки</string>
     <string name="setting_country">Твоята държава</string>
     <string name="change">Смени</string>
@@ -73,8 +77,44 @@
     <string name="notify_time_title">Час на обобщението</string>
     <string name="notifications_denied">Известията за CallGuard са спрени и няма да ги виждаш. Натисни, за да ги включиш.</string>
 
+    <string name="status_schedule_title">Включен е график</string>
+    <string name="status_schedule_contacts">До %s звънят само разрешените номера и контактите.</string>
+    <string name="status_schedule_allowed">До %s звънят само разрешените номера.</string>
+    <string name="status_schedule_silence">До %s всяко обаждане се заглушава.</string>
+    <string name="status_schedule_contacts_always">Звънят само разрешените номера и контактите, по цял ден всеки ден.</string>
+    <string name="status_schedule_allowed_always">Звънят само разрешените номера, по цял ден всеки ден.</string>
+    <string name="status_schedule_silence_always">Всяко обаждане се заглушава, по цял ден всеки ден.</string>
+
+    <string name="schedules_title">Графици</string>
+    <string name="schedules_desc">По-строги правила в определени часове, например нощем. Извън тях важат обичайните правила.</string>
+    <string name="schedule_add">Добави график</string>
+    <string name="schedule_add_title">Нов график</string>
+    <string name="schedule_edit_title">Промени графика</string>
+    <string name="schedule_start">Начало</string>
+    <string name="schedule_end">Край</string>
+    <string name="schedule_next_day">Свършва на следващия ден в %s</string>
+    <string name="schedule_whole_day">Еднакви начало и край означават целия ден</string>
+    <string name="schedule_days">Дни</string>
+    <string name="schedule_mode">По време на графика</string>
+    <string name="schedule_mode_contacts">Звънят само разрешените номера и контактите</string>
+    <string name="schedule_mode_allowed">Звънят само разрешените номера</string>
+    <string name="schedule_mode_silence">Всяко обаждане се заглушава</string>
+    <string name="schedule_note">Списъкът с блокирани работи и тогава, а късите номера като 112 звънят винаги. Дните са тези, в които графикът започва.</string>
+    <string name="schedule_active_now">%s · Активен сега</string>
+    <string name="schedule_all_day">Цял ден</string>
+    <string name="schedule_range">%1$s–%2$s</string>
+    <string name="schedule_when">%1$s · %2$s</string>
+    <string name="schedule_every_day">Всеки ден</string>
+    <string name="schedule_weekdays">Делнични дни</string>
+    <string name="schedule_weekends">Събота и неделя</string>
+    <string name="schedule_no_days">Избери поне един ден</string>
+    <string name="schedule_save">Запази</string>
+    <string name="schedule_remove_title">Да премахна графика?</string>
+    <string name="schedule_remove_text">%s. В тези часове отново ще важат обичайните правила.</string>
+    <string name="contacts_denied_schedule">CallGuard няма достъп до контактите, затова графикът, който пуска контактите, не блокира никого. Натисни, за да разрешиш.</string>
+
     <string name="lists_title">Твоите списъци</string>
-    <string name="lists_desc">Разрешените номера винаги звънят, а блокираните никога, от която и държава да са. Сложи * накрая за префикс, напр. +44* или 0700*.</string>
+    <string name="lists_desc">Разрешените номера винаги звънят, а блокираните никога, от която и държава да са. Сложи * накрая за префикс, напр. +44* или 0700*. Номерът може да остане в списъка и само за известно време.</string>
     <string name="lists_hint">Номер или префикс, напр. 0888123456</string>
     <string name="add_allow">Винаги пускай</string>
     <string name="add_block">Винаги блокирай</string>
@@ -84,6 +124,32 @@
     <string name="list_invalid">Въведи номер, напр. 0888123456 или +44*</string>
     <string name="list_added_allow">%s винаги ще звъни</string>
     <string name="list_added_block">%s винаги ще се блокира</string>
+    <string name="list_added_allow_until">%1$s ще звъни до %2$s</string>
+    <string name="list_added_block_until">%1$s ще се блокира до %2$s</string>
+    <string name="add_allow_temp">Пускай</string>
+    <string name="add_block_temp">Блокирай</string>
+    <string name="list_duration">Да остане в списъка: %s</string>
+    <string name="duration_title">За колко време да остане номерът</string>
+    <string name="duration_forever">Завинаги</string>
+    <string name="duration_hour">1 час</string>
+    <string name="duration_day">1 ден</string>
+    <string name="duration_week">1 седмица</string>
+    <string name="duration_month">30 дни</string>
+    <string name="duration_date">До дата…</string>
+    <string name="duration_until_date">До %s</string>
+    <string name="list_date_passed">Тази дата вече мина. Избери друга.</string>
+    <plurals name="list_left_minutes">
+        <item quantity="one">Остава %d минута</item>
+        <item quantity="other">Остават %d минути</item>
+    </plurals>
+    <plurals name="list_left_hours">
+        <item quantity="one">Остава %d час</item>
+        <item quantity="other">Остават %d часа</item>
+    </plurals>
+    <plurals name="list_left_days">
+        <item quantity="one">Остава %d ден</item>
+        <item quantity="other">Остават %d дни</item>
+    </plurals>
     <string name="add_country">Добави цяла държава</string>
     <string name="add_country_title">Избери държава</string>
     <string name="add_country_text">Добави всички номера, които започват с %s, в един от списъците.</string>
@@ -108,8 +174,8 @@
         <item quantity="other">Във файла има %d номера.</item>
     </plurals>
     <plurals name="lists_import_skipped">
-        <item quantity="one">%d ред не е номер и ще бъде пропуснат.</item>
-        <item quantity="other">%d реда не са номера и ще бъдат пропуснати.</item>
+        <item quantity="one">%d ред не е валиден запис или вече е изтекъл и ще бъде пропуснат.</item>
+        <item quantity="other">%d реда не са валидни записи или вече са изтекли и ще бъдат пропуснати.</item>
     </plurals>
     <string name="lists_import_question">Да ги добавя към твоите списъци или да заменя списъците с тях?</string>
     <string name="lists_import_merge">Добави</string>
@@ -125,6 +191,14 @@
         <item quantity="other">%d номера, които ги няма във файла, ще бъдат премахнати от списъците. Това не може да се върне.</item>
     </plurals>
     <string name="lists_import_too_many">Твърде много номера. В списъците може да има до %d</string>
+    <string name="list_note_hint">Бележка (по желание), напр. зъболекар</string>
+    <string name="list_note_title">Бележка за %s</string>
+    <string name="list_note_edit_hint">напр. зъболекар или робообаждане от енергийна фирма</string>
+    <string name="list_note_edit_desc">Промени бележката за %s</string>
+    <string name="list_search_hint">Търси по номер или бележка</string>
+    <string name="list_no_matches">Няма съвпадения</string>
+    <string name="list_note_gone">%s вече не е в списъците, затова бележката не е запазена</string>
+    <string name="save">Запази</string>
 
     <string name="check_title">Провери номер</string>
     <string name="check_hint">напр. +44 20 7946 0000</string>
@@ -191,6 +265,8 @@
     <string name="reason_not_contact">Не е в контактите</string>
     <string name="reason_error">Грешка при проверката, обаждането е пуснато</string>
     <string name="reason_paused">Защитата е на пауза</string>
+    <string name="reason_schedule">Блокиран от график</string>
+    <string name="reason_schedule_silenced">Заглушен от график</string>
 
     <string name="channel_calls">Блокирани обаждания</string>
     <string name="channel_summary">Дневно обобщение</string>

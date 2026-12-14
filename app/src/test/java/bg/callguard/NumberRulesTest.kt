@@ -360,6 +360,80 @@ class NumberRulesTest {
         assertFalse(NumberRules.isListed("", bg, lists))
     }
 
+    private fun scheduled(vararg modes: ScheduleMode) = defaults.copy(schedule = modes.toSet())
+
+    @Test fun allowedListScheduleBlocksEverythingElseButShortNumbers() {
+        val s = scheduled(ScheduleMode.ALLOWED_LIST)
+        val lists = NumberLists(white = setOf("+447700900123"))
+        for (n in listOf("+359888123456", "0888123456", "+12025550123")) {
+            val v = NumberRules.decide(n, true, s, lists)
+            assertFalse(n, v.allow)
+            assertEquals(n, Reason.SCHEDULE, v.reason)
+            // Контактите не помагат: няма смисъл да се търси в тях.
+            assertFalse(n, NumberRules.needsContactCheck(n, s, lists))
+        }
+        assertEquals(Reason.WHITELIST, NumberRules.decide("+447700900123", false, s, lists).reason)
+        assertEquals(Reason.LOCAL, NumberRules.decide("112", false, s, lists).reason)
+        assertEquals(Reason.SCHEDULE, NumberRules.decide(null, false, s, lists).reason)
+        assertEquals(Reason.HIDDEN, NumberRules.decide(null, false, s.copy(allowHidden = false), lists).reason)
+    }
+
+    @Test fun contactsScheduleLetsContactsThroughTheNormalRules() {
+        val s = scheduled(ScheduleMode.LIST_AND_CONTACTS)
+        assertEquals(Reason.SCHEDULE, NumberRules.decide("+359888123456", false, s).reason)
+        assertEquals(Reason.HOME, NumberRules.decide("+359888123456", true, s).reason)
+        assertEquals(Reason.FOREIGN_CONTACT, NumberRules.decide("+442079460000", true, s).reason)
+        // Графикът само добавя ограничения: чужд контакт без "Пускай чужди контакти" пак се блокира.
+        assertEquals(Reason.FOREIGN, NumberRules.decide("+442079460000", true, s.copy(allowContacts = false)).reason)
+        assertEquals(Reason.BLACKLIST,
+            NumberRules.decide("+359888123456", true, s, NumberLists(black = setOf("+359888123456"))).reason)
+        assertEquals(Reason.LOCAL, NumberRules.decide("150", false, s).reason)
+        assertEquals(Reason.SCHEDULE, NumberRules.decide(null, false, s).reason)
+        assertTrue(NumberRules.needsContactCheck("+359888123456", s))
+        assertFalse(NumberRules.needsContactCheck("112", s))
+        assertFalse(NumberRules.needsContactCheck(null, s))
+    }
+
+    @Test fun contactsScheduleLetsCallsThroughWithoutContactsAccess() {
+        val s = scheduled(ScheduleMode.LIST_AND_CONTACTS)
+        assertEquals(Reason.HOME, NumberRules.decide("+359888123456", false, s, contactsReadable = false).reason)
+        assertEquals(Reason.FOREIGN, NumberRules.decide("+442079460000", false, s, contactsReadable = false).reason)
+        assertEquals(Reason.HIDDEN_ALLOWED, NumberRules.decide(null, false, s, contactsReadable = false).reason)
+        // "Само белият списък" не зависи от контактите.
+        val strict = scheduled(ScheduleMode.ALLOWED_LIST)
+        assertEquals(Reason.SCHEDULE, NumberRules.decide(null, false, strict, contactsReadable = false).reason)
+    }
+
+    @Test fun silenceScheduleSilencesWhatWouldRing() {
+        val s = scheduled(ScheduleMode.SILENCE_ALL)
+        val lists = NumberLists(white = setOf("+447700900123"), black = setOf("+359888000000"))
+        for (n in listOf("+359888123456", "+447700900123", null)) {
+            val v = NumberRules.decide(n, true, s, lists)
+            assertFalse(v.allow)
+            assertEquals(Reason.SCHEDULE_SILENCED, v.reason)
+        }
+        // Блокираните остават със своята причина (и с избраното действие), а 112 звъни.
+        assertEquals(Reason.BLACKLIST, NumberRules.decide("+359888000000", false, s, lists).reason)
+        assertEquals(Reason.FOREIGN, NumberRules.decide("+12025550123", false, s, lists).reason)
+        assertTrue(NumberRules.decide("112", false, s, lists).allow)
+        // Заглушеното обаждане не е пуснато: не влиза в "Последни обаждания" и няма известие за държавата.
+        val v = NumberRules.decide("+359888123456", false, s, lists)
+        assertFalse(NumberRules.isRecentCall("+359888123456", v, bg, lists))
+    }
+
+    @Test fun silenceAndAFilterTogether() {
+        val s = scheduled(ScheduleMode.SILENCE_ALL, ScheduleMode.LIST_AND_CONTACTS)
+        assertEquals(Reason.SCHEDULE, NumberRules.decide("+359888123456", false, s).reason)
+        assertEquals(Reason.SCHEDULE_SILENCED, NumberRules.decide("+359888123456", true, s).reason)
+    }
+
+    @Test fun pauseOverridesSchedules() {
+        val s = scheduled(ScheduleMode.ALLOWED_LIST, ScheduleMode.SILENCE_ALL).copy(paused = true)
+        assertEquals(Reason.PAUSED, NumberRules.decide("+359888123456", false, s).reason)
+        assertEquals(Reason.PAUSED, NumberRules.decide(null, false, s).reason)
+        assertFalse(NumberRules.needsContactCheck("+359888123456", s.copy(schedule = setOf(ScheduleMode.LIST_AND_CONTACTS))))
+    }
+
     @Test fun flagIsBuiltFromRegionalIndicators() {
         assertEquals("🇧🇬", Countries.flag("BG"))
     }

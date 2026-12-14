@@ -8,6 +8,55 @@ class ListsFileTest {
     private val bg = Countries.DEFAULT
     private val gb = Countries.byIso("GB")!!
 
+    @Test fun notesAndExpiryAreExportedAndReadBack() {
+        val until = java.time.Instant.parse("2027-01-01T10:00:00Z").toEpochMilli()
+        val lists = NumberLists(
+            white = setOf("+359888123456"),
+            black = setOf("+44*"),
+            expires = mapOf("+44*" to until),
+            notes = mapOf("+359888123456" to "Mum # home", "+44*" to "UK spam"),
+        )
+        val text = ListsFile.serialize(lists)
+        assertEquals(
+            "callguard-lists 1\n" +
+                "allow +359888123456 note=Mum # home\n" +
+                "block +44* until=2027-01-01T10:00:00Z note=UK spam\n",
+            text,
+        )
+        // Бележката е всичко след "note=", с "#" в нея.
+        assertEquals(ListsFile.Parsed(lists, skipped = 0), ListsFile.parse(text, bg, NOW))
+    }
+
+    @Test fun expiredOrBrokenExpirySkipsTheLine() {
+        val text = """
+            block +44* until=2020-01-01T00:00:00Z
+            block +43* until=tomorrow
+            block +49* until=2027-01-01T00:00:00Z
+        """.trimIndent()
+        val parsed = ListsFile.parse(text, bg, NOW)
+        assertEquals(setOf("+49*"), parsed.lists.black)
+        assertEquals(2, parsed.skipped)
+    }
+
+    @Test fun noteInsideACommentIsIgnored() {
+        val parsed = ListsFile.parse("allow +44* # old note=x\n", bg, NOW)
+        assertEquals(ListsFile.Parsed(NumberLists(white = setOf("+44*")), skipped = 0), parsed)
+    }
+
+    @Test fun mergeTakesExpiryFromTheFileAndKeepsNotesItHasNone() {
+        val current = NumberLists(
+            white = setOf("+44*"),
+            black = setOf("+359700*"),
+            expires = mapOf("+44*" to NOW + 1000),
+            notes = mapOf("+44*" to "work", "+359700*" to "ads"),
+        )
+        val imported = NumberLists(white = setOf("+44*"), black = setOf("+359700*"), notes = mapOf("+359700*" to "spam"))
+        val merged = ListsFile.merge(current, imported)
+        // +44* без until= във файла става постоянен; бележката му остава, а на +359700* се сменя.
+        assertEquals(emptyMap<String, Long>(), merged.expires)
+        assertEquals(mapOf("+44*" to "work", "+359700*" to "spam"), merged.notes)
+    }
+
     @Test fun exportedListsReadBackTheSame() {
         val lists = NumberLists(white = setOf("+359888123456", "+44*"), black = setOf("+359700*", "+12025550123"))
         val text = ListsFile.serialize(lists)
@@ -16,13 +65,13 @@ class ListsFileTest {
             text,
         )
         // Записите са в международен вид, затова не зависят от държавата на другия телефон.
-        assertEquals(ListsFile.Parsed(lists, skipped = 0), ListsFile.parse(text, gb))
+        assertEquals(ListsFile.Parsed(lists, skipped = 0), ListsFile.parse(text, gb, NOW))
     }
 
     @Test fun emptyListsExportOnlyTheHeader() {
         val text = ListsFile.serialize(NumberLists())
         assertEquals("callguard-lists 1\n", text)
-        assertEquals(ListsFile.Parsed(NumberLists(), skipped = 0), ListsFile.parse(text, bg))
+        assertEquals(ListsFile.Parsed(NumberLists(), skipped = 0), ListsFile.parse(text, bg, NOW))
     }
 
     @Test fun handWrittenNumbersAreNormalized() {
@@ -32,7 +81,7 @@ class ListsFileTest {
             block (0700) *
             allow +1 202 555 0123
         """.trimIndent()
-        val parsed = ListsFile.parse(text, bg)
+        val parsed = ListsFile.parse(text, bg, NOW)
         assertEquals(setOf("+359888123456", "+12025550123"), parsed.lists.white)
         assertEquals(setOf("+442079460000", "+359700*"), parsed.lists.black)
         assertEquals(0, parsed.skipped)
@@ -52,54 +101,55 @@ class ListsFileTest {
 
             # a comment
         """.trimIndent()
-        val parsed = ListsFile.parse(text, bg)
+        val parsed = ListsFile.parse(text, bg, NOW)
         assertEquals(setOf("+359888123456"), parsed.lists.white)
         assertEquals(emptySet<String>(), parsed.lists.black)
         assertEquals(7, parsed.skipped)
     }
 
     @Test fun headerOnlyCountsOnTheFirstLine() {
-        val parsed = ListsFile.parse("allow +44*\ncallguard-lists 1\n", bg)
+        val parsed = ListsFile.parse("allow +44*\ncallguard-lists 1\n", bg, NOW)
         assertEquals(setOf("+44*"), parsed.lists.white)
         assertEquals(1, parsed.skipped)
     }
 
     @Test fun headerMayComeAfterBlankLinesAndComments() {
-        val parsed = ListsFile.parse("\n# my numbers\n\ncallguard-lists 1\nblock +44*\n", bg)
+        val parsed = ListsFile.parse("\n# my numbers\n\ncallguard-lists 1\nblock +44*\n", bg, NOW)
         assertEquals(ListsFile.Parsed(NumberLists(black = setOf("+44*")), skipped = 0), parsed)
     }
 
     @Test fun newerHeaderWithExtraFieldsIsStillTheHeader() {
-        val parsed = ListsFile.parse("callguard-lists 2 created=2027-01-01\nblock +44*\n", bg)
+        val parsed = ListsFile.parse("callguard-lists 2 created=2027-01-01\nblock +44*\n", bg, NOW)
         assertEquals(ListsFile.Parsed(NumberLists(black = setOf("+44*")), skipped = 0), parsed)
     }
 
     @Test fun commentRightAfterTheNumberIsCut() {
-        val parsed = ListsFile.parse("block +359888123456#spam\nallow #only a comment\n", bg)
+        val parsed = ListsFile.parse("block +359888123456#spam\nallow #only a comment\n", bg, NOW)
         assertEquals(setOf("+359888123456"), parsed.lists.black)
         // "allow" без номер не е запис.
         assertEquals(1, parsed.skipped)
     }
 
     @Test fun byteOrderMarkAndWindowsLineEndingsAreIgnored() {
-        val parsed = ListsFile.parse("${Char(0xFEFF)}callguard-lists 1\r\nblock +44*\r\n", bg)
+        val parsed = ListsFile.parse("${Char(0xFEFF)}callguard-lists 1\r\nblock +44*\r\n", bg, NOW)
         assertEquals(ListsFile.Parsed(NumberLists(black = setOf("+44*")), skipped = 0), parsed)
     }
 
     @Test fun newerVersionFieldsAndCommentsAfterTheNumberAreIgnored() {
         val text = """
             callguard-lists 2
-            block +44* until=2027-01-01 note=spam
+            block +44* source=shared until=2027-01-01T00:00:00Z note=spam
             allow 0888 123 456 # mum
         """.trimIndent()
-        val parsed = ListsFile.parse(text, bg)
+        val parsed = ListsFile.parse(text, bg, NOW)
         assertEquals(setOf("+359888123456"), parsed.lists.white)
         assertEquals(setOf("+44*"), parsed.lists.black)
+        assertEquals("spam", parsed.lists.noteOf("+44*"))
         assertEquals(0, parsed.skipped)
     }
 
     @Test fun lastLineWinsWhenANumberIsInBothLists() {
-        val parsed = ListsFile.parse("allow +44*\nblock +44*\nblock +359888123456\nallow 0888123456\n", bg)
+        val parsed = ListsFile.parse("allow +44*\nblock +44*\nblock +359888123456\nallow 0888123456\n", bg, NOW)
         assertEquals(setOf("+359888123456"), parsed.lists.white)
         assertEquals(setOf("+44*"), parsed.lists.black)
         assertEquals(2, parsed.size)
@@ -131,5 +181,10 @@ class ListsFileTest {
         val merged = ListsFile.merge(current, NumberLists())
         assertEquals(current, merged)
         assertEquals(0, ListsFile.added(current, NumberLists()))
+    }
+
+    private companion object {
+        /** 2026-12-14 00:00 UTC: преди краищата в тестовете (2027) и след изтеклите (2020). */
+        val NOW = java.time.Instant.parse("2026-12-14T00:00:00Z").toEpochMilli()
     }
 }
