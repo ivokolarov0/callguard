@@ -433,6 +433,27 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
+
+            <!-- Изнасяне и внасяне от файл (ListsTransfer): за нов телефон или нова инсталация -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/exportLists"
+                    style="@style/Btn.Text"
+                    android:layout_width="wrap_content"
+                    android:text="@string/lists_export" />
+
+                <Button
+                    android:id="@+id/importLists"
+                    style="@style/Btn.Text"
+                    android:layout_width="wrap_content"
+                    android:text="@string/lists_import" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Провери номер -->

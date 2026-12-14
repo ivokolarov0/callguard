@@ -160,6 +160,40 @@
     <string name="list_remove_title">Remove %s?</string>
     <string name="list_remove_allow_text">Calls from it will follow the normal rules again.</string>
     <string name="list_remove_block_text">Calls from it will follow the normal rules again and may ring.</string>
+    <string name="lists_export">Export lists</string>
+    <string name="lists_import">Import lists</string>
+    <plurals name="lists_exported">
+        <item quantity="one">Saved %d number</item>
+        <item quantity="other">Saved %d numbers</item>
+    </plurals>
+    <string name="lists_export_empty">Your lists are empty, there\'s nothing to export</string>
+    <string name="lists_export_failed">Couldn\'t save the file</string>
+    <string name="lists_import_failed">Couldn\'t read the file</string>
+    <string name="lists_import_too_big">This file is too big to be a CallGuard list</string>
+    <string name="lists_import_empty">No numbers found in this file</string>
+    <string name="lists_import_title">Import lists</string>
+    <plurals name="lists_import_found">
+        <item quantity="one">The file has %d number.</item>
+        <item quantity="other">The file has %d numbers.</item>
+    </plurals>
+    <plurals name="lists_import_skipped">
+        <item quantity="one">%d line isn\'t a valid entry or has already expired, and will be skipped.</item>
+        <item quantity="other">%d lines aren\'t valid entries or have already expired, and will be skipped.</item>
+    </plurals>
+    <string name="lists_import_question">Add them to your lists, or replace your lists with them?</string>
+    <string name="lists_import_merge">Add</string>
+    <string name="lists_import_replace">Replace</string>
+    <string name="lists_imported">Added %1$d, skipped %2$d</string>
+    <plurals name="lists_replaced">
+        <item quantity="one">Your lists now have %1$d number, %2$d removed</item>
+        <item quantity="other">Your lists now have %1$d numbers, %2$d removed</item>
+    </plurals>
+    <string name="lists_replace_title">Replace your lists?</string>
+    <plurals name="lists_replace_text">
+        <item quantity="one">%d number that isn\'t in the file will be removed from your lists. This can\'t be undone.</item>
+        <item quantity="other">%d numbers that aren\'t in the file will be removed from your lists. This can\'t be undone.</item>
+    </plurals>
+    <string name="lists_import_too_many">Too many numbers. Your lists can hold up to %d</string>
     <string name="list_note_hint">Note (optional), e.g. dentist</string>
     <string name="list_note_title">Note for %s</string>
     <string name="list_note_edit_hint">e.g. dentist or energy company robocall</string>

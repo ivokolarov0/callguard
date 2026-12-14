@@ -202,6 +202,23 @@ class Store(context: Context) {
         true
     }
 
+    data class ImportResult(val added: Int, val removed: Int, val total: Int)
+
+    /**
+     * Внася записите от файл ([ListsFile]): добавя ги към сегашните или ги заменя с тях. Четенето и
+     * записът са под един и същ [LOCK], за да не се загуби номер, добавен междувременно (напр. от
+     * известие). null, ако след внасянето записите биха станали повече от [ListsFile.MAX_ENTRIES]:
+     * тогава нищо не се пипа.
+     */
+    fun importLists(imported: NumberLists, replace: Boolean): ImportResult? = synchronized(LOCK) {
+        val current = lists()
+        val result = if (replace) imported else ListsFile.merge(current, imported)
+        val total = result.white.size + result.black.size
+        if (total > ListsFile.MAX_ENTRIES) return null
+        writeLists(result)
+        ImportResult(ListsFile.added(current, imported), ListsFile.removed(current, result), total)
+    }
+
     /**
      * Белият и черният списък са два StringSet-а, както преди временните записи, а краят на временните
      * и бележките са в отделни ([K_EXPIRES], [K_NOTES]). Затова списъците от по-старите версии се

@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var homeTab: HomeTab
     private lateinit var recentTab: RecentTab
     private lateinit var settingsTab: SettingsTab
+    private lateinit var listsTransfer: ListsTransfer
     private var tab = Tab.HOME
     private var listsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var roleRequestedAt = 0L
@@ -59,6 +60,7 @@ class MainActivity : Activity() {
         homeTab = HomeTab(this, savedInstanceState)
         recentTab = RecentTab(this)
         settingsTab = SettingsTab(this, savedInstanceState)
+        listsTransfer = ListsTransfer(this)
 
         for (t in Tab.entries) findViewById<View>(t.button).setOnClickListener { selectTab(t) }
         // Избраният раздел остава при завъртане и при смяна на езика (recreate).
@@ -132,6 +134,7 @@ class MainActivity : Activity() {
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (listsTransfer.onActivityResult(requestCode, data?.data.takeIf { resultCode == RESULT_OK })) return
         if (requestCode == REQ_ROLE) {
             // Потребителят е натиснал "Включи защитата": стара пауза отпреди загубата на ролята не
             // бива да я държи изключена. resume() опреснява и плочката, и уиджета.
@@ -249,6 +252,9 @@ class MainActivity : Activity() {
         settingsTab.clearSearch()
         toast(Texts.addedToList(this, white, pattern, until))
     }
+
+    /** След внасяне от файл ([ListsTransfer]): търсенето не бива да скрие внесените записи. */
+    fun clearListSearch() = settingsTab.clearSearch()
 
     /** Номер от блокираните обаждания или от статистиката: в белия списък след потвърждение. */
     fun confirmAllow(pattern: String) {
@@ -380,6 +386,7 @@ class MainActivity : Activity() {
         const val EXTRA_SHOW_LOG = "show_log"
         /** С този extra плочката, уиджетът и известието за държавата отварят "Начало". */
         private const val EXTRA_HOME = "show_home"
+        /** 5 и 6 са в [ListsTransfer]. */
         private const val REQ_ROLE = 1
         private const val ROLE_DIALOG_SKIPPED_MS = 500L
         private const val STATE_TAB = "tab"

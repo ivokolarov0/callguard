@@ -157,6 +157,40 @@
     <string name="list_remove_title">Да премахна %s?</string>
     <string name="list_remove_allow_text">Обажданията от него отново ще минават през обичайните правила.</string>
     <string name="list_remove_block_text">Обажданията от него отново ще минават през обичайните правила и може да звъннат.</string>
+    <string name="lists_export">Изнеси списъците</string>
+    <string name="lists_import">Внеси списъци</string>
+    <plurals name="lists_exported">
+        <item quantity="one">Запазен е %d номер</item>
+        <item quantity="other">Запазени са %d номера</item>
+    </plurals>
+    <string name="lists_export_empty">Списъците са празни, няма какво да се изнесе</string>
+    <string name="lists_export_failed">Файлът не можа да се запази</string>
+    <string name="lists_import_failed">Файлът не можа да се прочете</string>
+    <string name="lists_import_too_big">Файлът е твърде голям за списък на CallGuard</string>
+    <string name="lists_import_empty">Във файла няма номера</string>
+    <string name="lists_import_title">Внасяне на списъци</string>
+    <plurals name="lists_import_found">
+        <item quantity="one">Във файла има %d номер.</item>
+        <item quantity="other">Във файла има %d номера.</item>
+    </plurals>
+    <plurals name="lists_import_skipped">
+        <item quantity="one">%d ред не е валиден запис или вече е изтекъл и ще бъде пропуснат.</item>
+        <item quantity="other">%d реда не са валидни записи или вече са изтекли и ще бъдат пропуснати.</item>
+    </plurals>
+    <string name="lists_import_question">Да ги добавя към твоите списъци или да заменя списъците с тях?</string>
+    <string name="lists_import_merge">Добави</string>
+    <string name="lists_import_replace">Замени</string>
+    <string name="lists_imported">Добавени %1$d, пропуснати %2$d</string>
+    <plurals name="lists_replaced">
+        <item quantity="one">В списъците вече има %1$d номер, премахнати %2$d</item>
+        <item quantity="other">В списъците вече има %1$d номера, премахнати %2$d</item>
+    </plurals>
+    <string name="lists_replace_title">Да заменя ли списъците?</string>
+    <plurals name="lists_replace_text">
+        <item quantity="one">%d номер, който го няма във файла, ще бъде премахнат от списъците. Това не може да се върне.</item>
+        <item quantity="other">%d номера, които ги няма във файла, ще бъдат премахнати от списъците. Това не може да се върне.</item>
+    </plurals>
+    <string name="lists_import_too_many">Твърде много номера. В списъците може да има до %d</string>
     <string name="list_note_hint">Бележка (по желание), напр. зъболекар</string>
     <string name="list_note_title">Бележка за %s</string>
     <string name="list_note_edit_hint">напр. зъболекар или робообаждане от енергийна фирма</string>
